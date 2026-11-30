@@ -63,7 +63,7 @@ class AuthEmailValidationControllerTest {
         AuthService authService = new AuthService(studentRepository, verificationService, validator, supabase,
                 new PendingLoginStore(), new BCryptPasswordEncoder());
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new AuthController(authService, new CurrentStudentResolver(authService), new AuthCookies(false)))
+                new AuthController(authService, new CurrentStudentResolver(authService), new AuthCookies(false, "Lax")))
                 .build();
     }
 

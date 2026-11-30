@@ -1,0 +1,6 @@
+# Secrets come from Render environment variables, never from the image.
+.env
+.env.*
+target/
+docs/
+*.log

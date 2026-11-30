@@ -1,0 +1,56 @@
+# Render Blueprint (SSP1-149): the Spring Boot API and the React site.
+# Database, auth and storage stay on Supabase. Secrets marked `sync: false` are entered in the Render dashboard.
+services:
+  - type: web
+    name: handoff-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      # Supabase "Session pooler" JDBC URL (Render cannot reach the IPv6-only direct connection).
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      # Email: the webhook is preferred; Render's free plan may block outgoing SMTP.
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      # The frontend URL, e.g. https://handoff.onrender.com (no trailing slash).
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      # The two *.onrender.com hosts are different sites, so the auth cookies must be SameSite=None; Secure.
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AUTH_COOKIE_SAME_SITE
+        value: None
+
+  - type: web
+    name: handoff
+    runtime: static
+    rootDir: frontend
+    # Type-check and build only. Prettier runs in development and review, so whitespace can't block a deploy.
+    buildCommand: npm ci && npx tsc -b && npx vite build
+    staticPublishPath: ./dist
+    envVars:
+      # The API URL, e.g. https://handoff-api.onrender.com. Read at build time: redeploy after changing it.
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      # React Router handles page URLs, so a refresh on /listings/5 must still load index.html.
+      - type: rewrite
+        source: /*
+        destination: /index.html
