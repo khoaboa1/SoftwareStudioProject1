@@ -1,5 +1,12 @@
 # Two-Developer Workflow
 
+## Handoff Note: SSP1-157 @ Student Search (Backend + Frontend)
+- **Feature summary:** On the feed, typing `@` in the search bar looks up students at your school. Each suggestion shows name, email and school. Picking one fills the bar with `@Name` and opens their read-only profile at `/students/{studentId}`, which shows their profile card and their non-sold listings; each listing links to its page.
+- **Search endpoint (extended):** `GET /api/profiles/search?q=&page=&limit=` items are now `{ id, studentId, name, major, bio, email, schoolDomain }`, and `q` matches the profile name or the student email, case-insensitively. Same school only, the requester excluded, ordered by name then id. Errors are unchanged.
+- **Public profile endpoint (new):** `GET /api/profiles/students/{studentId}` returns `200 { id, studentId, name, major, bio, schoolDomain, createdAt, verified }` with no email. `404 { "message": "Profile not found" }` when the requester has no profile or the student is missing or at another school; `401 { "message": "User must be authenticated to view profiles." }` without a session. The owner-only `GET /api/profiles/{id}` is unchanged.
+- **Frontend:** `SearchBar` only offers `@` suggestions when given `onSelectProfile` (the feed does; the admin Students tab does not). Arrow keys, Enter and Escape work in the list. Your own id at `/students/{id}` redirects to `/profile`.
+- **Known gaps:** suspended students still appear in search and on their profile page; mentions are not stored and nobody is notified.
+
 ## Handoff Note: SSP1-159 PIN Attempt and Request Limits (Backend)
 - **Wrong guesses:** counted on the student row (`pin_failed_attempts`, migration `V12__add_pin_limits_to_students.sql`), so a restart no longer resets them. The 5th wrong guess invalidates the PIN: `400 { "message": "Too many incorrect attempts. Please request a new PIN." }`. A correct PIN or a newly sent PIN resets the count. An expired PIN still does not count.
 - **PIN requests:** at most one PIN every 60 seconds and at most 5 per student per hour (`AUTH_PIN_RESEND_COOLDOWN_SECONDS`, `AUTH_PIN_MAX_SENDS_PER_HOUR`). `POST /auth/resend-pin` then returns `429` with a `Retry-After` header and `{ "message": "Please wait N seconds before requesting a new PIN." }` or `{ "message": "Too many PIN requests. Please try again in N minutes." }`.
