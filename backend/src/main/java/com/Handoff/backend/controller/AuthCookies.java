@@ -18,9 +18,19 @@ public class AuthCookies {
     static final Duration REFRESH_MAX_AGE = Duration.ofDays(30);
 
     private final boolean secure;
+    private final String sameSite;
 
-    public AuthCookies(@Value("${auth.cookie.secure:false}") boolean secure) {
+    /**
+     * SameSite stays Lax locally. A deploy whose frontend and backend are on different sites (two *.onrender.com hosts)
+     * needs None, which browsers only accept on Secure cookies (SSP1-149).
+     */
+    public AuthCookies(@Value("${auth.cookie.secure:false}") boolean secure,
+            @Value("${auth.cookie.same-site:Lax}") String sameSite) {
+        if ("None".equalsIgnoreCase(sameSite) && !secure) {
+            throw new IllegalStateException("AUTH_COOKIE_SAME_SITE=None requires AUTH_COOKIE_SECURE=true");
+        }
         this.secure = secure;
+        this.sameSite = sameSite;
     }
 
     public void write(HttpServletResponse response, SupabaseSession session) {
@@ -36,7 +46,7 @@ public class AuthCookies {
     }
 
     private ResponseCookie cookie(String name, String value, String path, Duration maxAge) {
-        return ResponseCookie.from(name, value).httpOnly(true).secure(secure).sameSite("Lax").path(path).maxAge(maxAge)
-                .build();
+        return ResponseCookie.from(name, value).httpOnly(true).secure(secure).sameSite(sameSite).path(path)
+                .maxAge(maxAge).build();
     }
 }
