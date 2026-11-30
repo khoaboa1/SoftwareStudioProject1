@@ -396,6 +396,209 @@ The 4 views lost 141 lines and gained 56.
 
 ---
 
+## SSP1-155 — Coverage threshold as a named property, and structure-aware CI checks
+
+**Commit:** [`a0ba7f6`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/a0ba7f683da49782248e8c7f9eacc4675b443264)
+
+### 1. Replace Magic Number with Symbolic Constant: `coverage.line.minimum`
+
+**Code smell:** **Magic Number.** A coverage gate written as `<minimum>0.75</minimum>` inside the JaCoCo rule hides the project's coverage rule deep in plugin XML, and it can't be changed for a single run.
+
+**Mechanic:** **Replace Magic Number with Symbolic Constant.** The pom's `<properties>` defines `<coverage.line.minimum>0.75</coverage.line.minimum>`, and the rule uses `${coverage.line.minimum}`. The same property lets `check-ci-config.sh` prove the gate works: it runs `-Dcoverage.line.minimum=0.99` and expects "Coverage checks have not been met".
+
+### 2. Extract Function: `has_line` in `check-ci-config.sh`
+
+**Code smell:** **Duplicated Code** and a **weak test**. The first version of the script repeated `grep -q '<text>' $workflow` for every check. It passed even when the coder's edit had dropped the indentation of the `on:` block, which turned `push:` and `pull_request:` into top-level keys and made the workflow invalid.
+
+**Mechanic:** **Extract Function.** `has_line` matches a whole line exactly, including its leading spaces (`grep -qxF`). Every structural check now goes through it, so a key at the wrong depth fails the check.
+
+```bash
+# Before: text anywhere in the file
+check "the JaCoCo report is uploaded" "grep -q 'name: jacoco-report' $workflow"
+
+# After: the exact line at the exact depth
+has_line() {
+  grep -qxF -- "$1" "$workflow"
+}
+check "the JaCoCo report is uploaded" \
+  "has_line '      uses: actions/upload-artifact@v4' && has_line '        name: jacoco-report' && has_line '        path: backend/target/site/jacoco/'"
+```
+
+**Also tidied:** the coder flattened the script and moved the workflow comments to column 0, so both were re-indented to match the blocks they belong to.
+
+### Verified
+
+- `bash .github/scripts/check-ci-config.sh` passes all 8 structure checks.
+- With a 0.99 minimum, the coverage gate fails the build as expected.
+- `./mvnw verify -Dformatter.skip=true` passes at the 75% minimum. Backend line coverage on develop is about 92%.
+
+---
+
+## SSP1-159 — PIN limits: state moved onto the student, and the limit arithmetic extracted
+
+**Commit:** [`dc32823`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/dc32823cb9e9d6501f175d447d23283641605fd4)
+
+### 1. Move Field: the failed-attempt counter from memory to `Student`
+
+**Code smell:** **Temporary Field / misplaced state.** `VerificationService` held a `ConcurrentHashMap<String, Integer> failedAttempts` keyed by lower-cased email. The count lived apart from the PIN it described, it reset on every restart, and with more than one backend instance each instance would have kept its own count.
+
+**Mechanic:** **Move Field.** `Student.pinFailedAttempts` (column `pin_failed_attempts`, migration V12) now sits next to `verificationPin` and `verificationPinExpiry`, and is saved with them.
+
+```java
+// Before (VerificationService)
+private final ConcurrentHashMap<String, Integer> failedAttempts = new ConcurrentHashMap<>();
+int attempts = failedAttempts.merge(email.toLowerCase(), 1, Integer::sum);
+
+// After
+int attempts = student.getPinFailedAttempts() + 1;
+student.setPinFailedAttempts(attempts);
+studentRepository.save(student);
+```
+
+### 2. Introduce Parameter: inject a `Clock` instead of calling `LocalDateTime.now()`
+
+**Code smell:** **Hidden dependency on the system clock.** Cooldowns and hourly windows can't be tested reliably when the code reads the wall clock directly.
+
+**Mechanic:** **Introduce Parameter / Parameterize Constructor.** A package-private constructor takes `Duration resendCooldown, int maxSendsPerHour, Clock clock`. The `@Autowired` constructor reads the two limits from properties and passes `Clock.systemDefaultZone()`. The existing 3- and 4-argument constructors still work, so no existing test changed. `VerificationServicePinLimitsTest` moves a `MovableClock` forward instead of sleeping.
+
+### 3. Extract Method: `secondsUntil`, and read the clock once in `generateAndSendPin`
+
+**Code smell:** **Duplicated Code.** The cooldown branch and the hourly-cap branch of `sendLimit` both computed `(Duration.between(now, deadline).toMillis() + 999) / 1000`. That round-up is itself a fix the review asked for: with `toSeconds()`, a request a few milliseconds after a PIN was sent reported "59 seconds" and `Retry-After: 59`. `generateAndSendPin` also called `LocalDateTime.now(clock)` twice for one event.
+
+**Mechanic:** **Extract Method** and **Replace Temp with Query, inverted**: the clock is read into one local.
+
+```java
+/** Whole seconds from now until the deadline, rounded up so a wait is never reported as shorter than it is. */
+private static long secondsUntil(LocalDateTime now, LocalDateTime deadline) {
+    return (Duration.between(now, deadline).toMillis() + 999) / 1000;
+}
+```
+
+### 4. Consolidate the PIN-sending paths behind `sendPinUnlessLimited`
+
+**Code smell:** **Shotgun Surgery waiting to happen.** Sign-up and the three login paths each called `generateAndSendPin` directly. The review found that sign-up therefore bypassed the limits: signing up again with the same unverified email emailed a fresh PIN every time.
+
+**Mechanic:** **Substitute Algorithm** at each call site. `AuthService` now only calls `sendPinUnlessLimited`, which checks `sendLimit` first and keeps the current PIN when a limit applies. `resendPin` reports the same `sendLimit` result as a 429.
+
+### Verified
+
+- `./mvnw verify`: 639 tests, 0 failures. Line coverage is 92.7%, and every changed line is covered.
+- New tests:
+  - `VerificationServicePinLimitsTest` (10 tests)
+  - `PinRequestLimitControllerTest` (3 tests, including sign-up not bypassing the cooldown)
+  - `PinLimitMigrationContractTest`
+- Existing auth tests still pass. The test profile sets the cooldown to 0 for tests that resend right after sign-up.
+- Playwright on the sign-up PIN step with a mocked API passed 5/5:
+  - the cooldown message
+  - the hourly-cap message
+  - "Incorrect verification PIN" for wrong guesses
+  - the 5th-guess lockout message
+  - no page errors
+
+---
+
+## SSP1-157 — Refactors made while adding @ student search
+
+**Commit:** [`7f43352`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/7f4335280ea46ad2f9269d141dbfb950a850afb1)
+
+The feature was built test-first by a local model (Qwen3-Coder) and the review fixes by Nemotron through OpenCode. These are the refactors made in that change, including the ones the final review asked for.
+
+### 1. Extract Component: `ProfileSuggestionList` out of `SearchBar`
+
+**Code smell:** **Large Class / Long Method.** The first plan put the dropdown markup (loading, error, empty and option states, about 60 lines of JSX) straight into `SearchBar.tsx`, next to its debounce, URL sync and keyboard logic. The unit was too large for the local model's 64k context, and the component would have mixed two jobs: deciding *what* to show and *how* to draw it.
+
+**Mechanic:** **Extract Component.** `frontend/src/components/ProfileSuggestionList.tsx` only renders. It takes `listId`, `status`, `suggestions`, `activeIndex` and `onSelect`. `SearchBar` keeps all state and keyboard handling and renders `<ProfileSuggestionList ... />`.
+
+```tsx
+// After, in SearchBar.tsx
+{listOpen && (
+  <ProfileSuggestionList
+    listId={listId}
+    status={suggestStatus}
+    suggestions={suggestions}
+    activeIndex={activeIndex}
+    onSelect={select}
+  />
+)}
+```
+
+### 2. Move Function: `suggestionOptionId` to `src/lib/suggestionIds.ts`
+
+**Code smell:** **Misplaced function.** `ProfileSuggestionList.tsx` exported a plain helper next to its component, so oxlint reported `react(only-export-components)`: Fast Refresh can't hot-reload a module that mixes components and other exports. The helper is shared by the list (each option's `id`) and `SearchBar` (the input's `aria-activedescendant`), so it belongs to neither component.
+
+**Mechanic:** **Move Function.**
+
+```ts
+// Before: frontend/src/components/ProfileSuggestionList.tsx
+export function suggestionOptionId(listId: string, index: number): string {
+  return `${listId}-option-${index}`
+}
+
+// After: frontend/src/lib/suggestionIds.ts (both components import it)
+export function suggestionOptionId(listId: string, index: number): string {
+  return `${listId}-option-${index}`
+}
+```
+
+### 3. Parameterize `MyListings` instead of copying it for other students
+
+**Code smell:** **Duplicated Code (avoided).** The new student profile page needs the same listing grid, loading skeleton and error handling as "My listings". A second component would have copied all of it.
+
+**Mechanic:** **Parameterize Function.** `MyListings` takes an optional `ownerName`. Without it, nothing changes. With it, the heading reads `"{name}'s listings (n)"`, SOLD listings are hidden, and the empty state drops the "Post one in the marketplace" link.
+
+```tsx
+// Before
+export function MyListings({ sellerId }: { sellerId: number })
+
+// After
+export function MyListings({ sellerId, ownerName }: { sellerId: number; ownerName?: string })
+```
+
+### 4. Replace the derived query method with one named JPQL query
+
+**Code smell:** **Long method name that encodes the query.** `findBySchoolDomainAndStudent_IdNotAndNameContainingIgnoreCase` could not express "name OR email", and each result's email would have needed a lazy load per row.
+
+**Mechanic:** **Rename Method + Substitute Algorithm.** `ProfileRepository.searchSameSchool(schoolDomain, requesterId, query, pageable)` is an explicit `@Query` that `join fetch`es the student, following the existing `findAdminStudents` query.
+
+### Behavior preserved: how it was verified
+
+- Existing tests were kept. The SSP1-105 test that asserted `schoolDomain` was absent now asserts its value, because the contract changed on purpose.
+- Backend `./mvnw verify`: 635 tests, 0 failures. Line coverage is 92.5%, and every new method has 0 missed lines.
+- Frontend: Vitest 426/426, `tsc -b` clean, and oxlint shows only the existing `auth-context.tsx` warning. All changed files pass Prettier.
+- Playwright against the Vite dev server with a mocked API passed 18/18 checks on desktop and at 390 px:
+  - the `@` dropdown;
+  - picking a student by mouse and by keyboard;
+  - Escape;
+  - opening a listing from the profile;
+  - the own-id redirect;
+  - the not-found case;
+  - no page errors.
+
+---
+
+## SSP1-154 — Design patterns documentation (no production code changed)
+
+**Commit:** [`81e13b1`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/81e13b1456b4288ab89102d049557b2d82cf0612)
+
+This ticket only adds documentation: `README.md ## Design patterns` and `scripts/check-readme-patterns.sh`. No Java or TypeScript was refactored.
+
+The review did restore formatting that the coder agent had dropped:
+- **README section:** the blank lines between paragraphs, lists and code fences, and the indentation of the JPQL text block in the Repository example.
+- **Check script:** its indentation. The section was then compared line by line with the reviewed text.
+
+### Verified
+
+- `bash scripts/check-readme-patterns.sh` passes all 7 checks.
+- The check fails as it should on a copy with a renamed file reference and with lost code indentation.
+- Playwright on the README as rendered by GitHub's Markdown API passed 5/5:
+  - the section heading;
+  - four pattern headings;
+  - a **Where:** and a **Why:** label for every pattern;
+  - code blocks with their indentation;
+  - the refactoring log link.
+
+---
+
 ## SSP1-151 — Coverage summary generator: extract the shared counter parsing
 
 **Commit:** [`c91a0fe`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/c91a0fee99e573d6f5d60b3e0ffaa60bb3708db1)
