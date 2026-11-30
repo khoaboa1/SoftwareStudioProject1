@@ -48,3 +48,22 @@ jobs:
       with:
         directory: ./backend
         ignore-maven-wrapper: true
+
+  # SSP1-149: after the build passes on a push to main, ask Render to deploy.
+  # The hook URLs are repository secrets (Settings > Secrets and variables > Actions),
+  # copied from each Render service's Settings > Deploy Hook. curl -f fails the job if Render rejects the call.
+  deploy-backend:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+    - name: Trigger Render deploy of the API
+      run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+
+  deploy-frontend:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+    - name: Trigger Render deploy of the site
+      run: curl -fsS -X POST "${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK_URL }}"
