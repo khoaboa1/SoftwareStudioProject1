@@ -396,6 +396,107 @@ The 4 views lost 141 lines and gained 56.
 
 ---
 
+## SSP1-155 — Coverage threshold as a named property, and structure-aware CI checks
+
+**Commit:** [`a0ba7f6`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/a0ba7f683da49782248e8c7f9eacc4675b443264)
+
+### 1. Replace Magic Number with Symbolic Constant: `coverage.line.minimum`
+
+**Code smell:** **Magic Number.** A coverage gate written as `<minimum>0.75</minimum>` inside the JaCoCo rule hides the project's coverage rule deep in plugin XML, and it can't be changed for a single run.
+
+**Mechanic:** **Replace Magic Number with Symbolic Constant.** The pom's `<properties>` defines `<coverage.line.minimum>0.75</coverage.line.minimum>`, and the rule uses `${coverage.line.minimum}`. The same property lets `check-ci-config.sh` prove the gate works: it runs `-Dcoverage.line.minimum=0.99` and expects "Coverage checks have not been met".
+
+### 2. Extract Function: `has_line` in `check-ci-config.sh`
+
+**Code smell:** **Duplicated Code** and a **weak test**. The first version of the script repeated `grep -q '<text>' $workflow` for every check. It passed even when the coder's edit had dropped the indentation of the `on:` block, which turned `push:` and `pull_request:` into top-level keys and made the workflow invalid.
+
+**Mechanic:** **Extract Function.** `has_line` matches a whole line exactly, including its leading spaces (`grep -qxF`). Every structural check now goes through it, so a key at the wrong depth fails the check.
+
+```bash
+# Before: text anywhere in the file
+check "the JaCoCo report is uploaded" "grep -q 'name: jacoco-report' $workflow"
+
+# After: the exact line at the exact depth
+has_line() {
+  grep -qxF -- "$1" "$workflow"
+}
+check "the JaCoCo report is uploaded" \
+  "has_line '      uses: actions/upload-artifact@v4' && has_line '        name: jacoco-report' && has_line '        path: backend/target/site/jacoco/'"
+```
+
+**Also tidied:** the coder flattened the script and moved the workflow comments to column 0, so both were re-indented to match the blocks they belong to.
+
+### Verified
+
+- `bash .github/scripts/check-ci-config.sh` passes all 8 structure checks.
+- With a 0.99 minimum, the coverage gate fails the build as expected.
+- `./mvnw verify -Dformatter.skip=true` passes at the 75% minimum. Backend line coverage on develop is about 92%.
+
+---
+
+## SSP1-159 — PIN limits: state moved onto the student, and the limit arithmetic extracted
+
+**Commit:** [`dc32823`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/dc32823cb9e9d6501f175d447d23283641605fd4)
+
+### 1. Move Field: the failed-attempt counter from memory to `Student`
+
+**Code smell:** **Temporary Field / misplaced state.** `VerificationService` held a `ConcurrentHashMap<String, Integer> failedAttempts` keyed by lower-cased email. The count lived apart from the PIN it described, it reset on every restart, and with more than one backend instance each instance would have kept its own count.
+
+**Mechanic:** **Move Field.** `Student.pinFailedAttempts` (column `pin_failed_attempts`, migration V12) now sits next to `verificationPin` and `verificationPinExpiry`, and is saved with them.
+
+```java
+// Before (VerificationService)
+private final ConcurrentHashMap<String, Integer> failedAttempts = new ConcurrentHashMap<>();
+int attempts = failedAttempts.merge(email.toLowerCase(), 1, Integer::sum);
+
+// After
+int attempts = student.getPinFailedAttempts() + 1;
+student.setPinFailedAttempts(attempts);
+studentRepository.save(student);
+```
+
+### 2. Introduce Parameter: inject a `Clock` instead of calling `LocalDateTime.now()`
+
+**Code smell:** **Hidden dependency on the system clock.** Cooldowns and hourly windows can't be tested reliably when the code reads the wall clock directly.
+
+**Mechanic:** **Introduce Parameter / Parameterize Constructor.** A package-private constructor takes `Duration resendCooldown, int maxSendsPerHour, Clock clock`. The `@Autowired` constructor reads the two limits from properties and passes `Clock.systemDefaultZone()`. The existing 3- and 4-argument constructors still work, so no existing test changed. `VerificationServicePinLimitsTest` moves a `MovableClock` forward instead of sleeping.
+
+### 3. Extract Method: `secondsUntil`, and read the clock once in `generateAndSendPin`
+
+**Code smell:** **Duplicated Code.** The cooldown branch and the hourly-cap branch of `sendLimit` both computed `(Duration.between(now, deadline).toMillis() + 999) / 1000`. That round-up is itself a fix the review asked for: with `toSeconds()`, a request a few milliseconds after a PIN was sent reported "59 seconds" and `Retry-After: 59`. `generateAndSendPin` also called `LocalDateTime.now(clock)` twice for one event.
+
+**Mechanic:** **Extract Method** and **Replace Temp with Query, inverted**: the clock is read into one local.
+
+```java
+/** Whole seconds from now until the deadline, rounded up so a wait is never reported as shorter than it is. */
+private static long secondsUntil(LocalDateTime now, LocalDateTime deadline) {
+    return (Duration.between(now, deadline).toMillis() + 999) / 1000;
+}
+```
+
+### 4. Consolidate the PIN-sending paths behind `sendPinUnlessLimited`
+
+**Code smell:** **Shotgun Surgery waiting to happen.** Sign-up and the three login paths each called `generateAndSendPin` directly. The review found that sign-up therefore bypassed the limits: signing up again with the same unverified email emailed a fresh PIN every time.
+
+**Mechanic:** **Substitute Algorithm** at each call site. `AuthService` now only calls `sendPinUnlessLimited`, which checks `sendLimit` first and keeps the current PIN when a limit applies. `resendPin` reports the same `sendLimit` result as a 429.
+
+### Verified
+
+- `./mvnw verify`: 639 tests, 0 failures. Line coverage is 92.7%, and every changed line is covered.
+- New tests:
+  - `VerificationServicePinLimitsTest` (10 tests)
+  - `PinRequestLimitControllerTest` (3 tests, including sign-up not bypassing the cooldown)
+  - `PinLimitMigrationContractTest`
+- Existing auth tests still pass. The test profile sets the cooldown to 0 for tests that resend right after sign-up.
+- Playwright on the sign-up PIN step with a mocked API passed 5/5:
+  - the cooldown message
+  - the hourly-cap message
+  - "Incorrect verification PIN" for wrong guesses
+  - the 5th-guess lockout message
+  - no page errors
+
+---
+
 ## SSP1-157 — Refactors made while adding @ student search
 
 **Commit:** [`7f43352`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/7f4335280ea46ad2f9269d141dbfb950a850afb1)
