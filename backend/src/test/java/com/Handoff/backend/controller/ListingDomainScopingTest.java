@@ -72,7 +72,7 @@ class ListingDomainScopingTest {
         Student seller = student("peer", "tulane.edu");
         Listing item = listing(seller, "Desk Lamp", 1);
 
-        mockMvc.perform(get("/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(item.getId())).andExpect(jsonPath("$.itemName").value("Desk Lamp"))
                 .andExpect(jsonPath("$.description").value("Test item")).andExpect(jsonPath("$.price").value(10))
                 .andExpect(jsonPath("$.condition").value("GOOD")).andExpect(jsonPath("$.category").value("FURNITURE"))
@@ -85,7 +85,7 @@ class ListingDomainScopingTest {
         Student owner = student("owner", "tulane.edu");
         Listing item = listing(owner, "Desk Lamp", 1);
 
-        mockMvc.perform(get("/listings/" + item.getId()).cookie(session(owner))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + item.getId()).cookie(session(owner))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemName").value("Desk Lamp"));
     }
 
@@ -94,7 +94,7 @@ class ListingDomainScopingTest {
         Student viewer = student("viewer", "tulane.edu");
         Listing item = listing(student("other", "other-school.edu"), "Private", 1);
 
-        mockMvc.perform(get("/listings/" + item.getId()).cookie(session(viewer)).param("domain", "other-school.edu"))
+        mockMvc.perform(get("/api/listings/" + item.getId()).cookie(session(viewer)).param("domain", "other-school.edu"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Listing not found"));
     }
 
@@ -103,7 +103,7 @@ class ListingDomainScopingTest {
         Student viewer = student("viewer", "tulane.edu");
         Listing item = listing(student("legacy", null), "Legacy", 1);
 
-        mockMvc.perform(get("/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isNotFound())
+        mockMvc.perform(get("/api/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Listing not found"));
     }
 
@@ -111,7 +111,7 @@ class ListingDomainScopingTest {
     void getListing_missingId_returnsNotFound() throws Exception {
         Student viewer = student("viewer", "tulane.edu");
 
-        mockMvc.perform(get("/listings/999999").cookie(session(viewer))).andExpect(status().isNotFound())
+        mockMvc.perform(get("/api/listings/999999").cookie(session(viewer))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Listing not found"));
     }
 
@@ -120,13 +120,13 @@ class ListingDomainScopingTest {
         Student viewer = student("viewer", null);
         Listing item = listing(student("seller", "tulane.edu"), "Desk Lamp", 1);
 
-        mockMvc.perform(get("/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isNotFound())
+        mockMvc.perform(get("/api/listings/" + item.getId()).cookie(session(viewer))).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Profile not found"));
     }
 
     @Test
     void getListing_withoutSession_returnsUnauthorized() throws Exception {
-        mockMvc.perform(get("/listings/1")).andExpect(status().isUnauthorized())
+        mockMvc.perform(get("/api/listings/1")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("You must be logged in to view marketplace listings"));
     }
 
@@ -134,7 +134,7 @@ class ListingDomainScopingTest {
     void getListing_withStaleSession_returnsUnauthorized() throws Exception {
         Cookie stale = new Cookie(AuthCookies.ACCESS, FakeSupabaseAuthClient.accessTokenFor(UUID.randomUUID()));
 
-        mockMvc.perform(get("/listings/1").cookie(stale)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/listings/1").cookie(stale)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -149,7 +149,7 @@ class ListingDomainScopingTest {
         listing(student("prefix", "tulane.edu.evil.edu"), "Similar prefix", 6);
 
         // Exact array contents prove both isolation and retained chronological ordering.
-        mockMvc.perform(get("/listings").cookie(session(viewer))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session(viewer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].itemName").value("Newer"))
                 .andExpect(jsonPath("$[1].itemName").value("Older"));
     }
@@ -162,7 +162,7 @@ class ListingDomainScopingTest {
         listing(student("peer", "tulane.edu"), "Allowed", 1);
         listing(student("other", "other-school.edu"), "Forbidden", 2);
 
-        mockMvc.perform(get("/listings").cookie(session(viewer)).param(parameter, "other-school.edu"))
+        mockMvc.perform(get("/api/listings/feed").cookie(session(viewer)).param(parameter, "other-school.edu"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].itemName").value("Allowed"));
     }
@@ -175,16 +175,16 @@ class ListingDomainScopingTest {
         listing(first, "Tulane", 1);
         listing(second, "Other school", 2);
 
-        mockMvc.perform(get("/listings").cookie(session(first))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session(first))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].itemName").value("Tulane"));
-        mockMvc.perform(get("/listings").cookie(session(second))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session(second))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].itemName").value("Other school"));
     }
 
     @Test
     void feed_withoutSession_returnsUnauthorized() throws Exception {
         // Supplying a domain does not authenticate an anonymous request.
-        mockMvc.perform(get("/listings").param("domain", "tulane.edu")).andExpect(status().isUnauthorized())
+        mockMvc.perform(get("/api/listings/feed").param("domain", "tulane.edu")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").isString());
     }
 
@@ -192,7 +192,7 @@ class ListingDomainScopingTest {
     void feed_withStaleSession_returnsUnauthorized() throws Exception {
         // A session referring to a deleted/nonexistent student must not grant feed access.
         Cookie stale = new Cookie(AuthCookies.ACCESS, FakeSupabaseAuthClient.accessTokenFor(UUID.randomUUID()));
-        mockMvc.perform(get("/listings").cookie(stale)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/listings/feed").cookie(stale)).andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -200,7 +200,7 @@ class ListingDomainScopingTest {
         // Never fall back to a request parameter or an unscoped query when a profile is missing.
         Student viewer = student("viewer", null);
         listing(student("other", "other-school.edu"), "Forbidden", 1);
-        mockMvc.perform(get("/listings").cookie(session(viewer)).param("domain", "other-school.edu"))
+        mockMvc.perform(get("/api/listings/feed").cookie(session(viewer)).param("domain", "other-school.edu"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Profile not found"));
     }
 
@@ -210,7 +210,7 @@ class ListingDomainScopingTest {
         Student viewer = student("viewer", "tulane.edu");
         listing(student("legacy", null), "Unscoped", 2);
         listing(student("peer", "tulane.edu"), "Allowed", 1);
-        mockMvc.perform(get("/listings").cookie(session(viewer))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session(viewer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].itemName").value("Allowed"));
     }
 
@@ -219,7 +219,7 @@ class ListingDomainScopingTest {
         // Other schools' listings must not populate an otherwise empty school marketplace.
         Student viewer = student("viewer", "tulane.edu");
         listing(student("other", "other-school.edu"), "Forbidden", 1);
-        mockMvc.perform(get("/listings").cookie(session(viewer))).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session(viewer))).andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray()).andExpect(jsonPath("$.length()").value(0));
     }
 }

@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/listings")
+@RequestMapping("/api/listings")
 public class ListingController {
 
     private static final String NOT_AUTHENTICATED_TO_VIEW = "You must be logged in to view marketplace listings";
@@ -43,7 +43,7 @@ public class ListingController {
         this.currentStudentResolver = currentStudentResolver;
     }
 
-    @GetMapping
+    @GetMapping("/feed")
     public List<ListingResponse> getFeed(HttpServletRequest httpRequest) {
         // Only the server-side session determines identity; domain query parameters are never bound.
         Student requester = currentStudentResolver.require(httpRequest, NOT_AUTHENTICATED_TO_VIEW);

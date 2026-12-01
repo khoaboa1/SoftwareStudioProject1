@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/listings")
+@RequestMapping("/api/listings")
 public class ReportController {
   private final ReportService reportService;
   private final CurrentStudentResolver resolver;

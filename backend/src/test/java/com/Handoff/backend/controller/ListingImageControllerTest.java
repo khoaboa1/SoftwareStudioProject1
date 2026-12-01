@@ -35,7 +35,7 @@ class ListingImageControllerTest {
     void upload_returns401_whenNotLoggedIn() throws Exception {
         when(resolver.require(any(), anyString()))
                 .thenThrow(new NotAuthenticatedException("You must be logged in to upload photos"));
-        mvc.perform(multipart("/listings/images").file(file)).andExpect(status().isUnauthorized())
+        mvc.perform(multipart("/api/listings/images").file(file)).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("You must be logged in to upload photos"));
     }
 
@@ -43,7 +43,7 @@ class ListingImageControllerTest {
     void upload_returns201WithUrl() throws Exception {
         when(resolver.require(any(), anyString())).thenReturn(new Student());
         when(service.upload(any(), any())).thenReturn("https://example.com/photo.jpg");
-        mvc.perform(multipart("/listings/images").file(file)).andExpect(status().isCreated())
+        mvc.perform(multipart("/api/listings/images").file(file)).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.url").value("https://example.com/photo.jpg"));
     }
 
@@ -51,7 +51,7 @@ class ListingImageControllerTest {
     void upload_returns400_forBadFile() throws Exception {
         when(resolver.require(any(), anyString())).thenReturn(new Student());
         when(service.upload(any(), any())).thenThrow(new InvalidImageException());
-        mvc.perform(multipart("/listings/images").file(file)).andExpect(status().isBadRequest())
+        mvc.perform(multipart("/api/listings/images").file(file)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Photos must be JPEG, PNG or WebP and at most 5 MB"));
     }
 
@@ -59,7 +59,7 @@ class ListingImageControllerTest {
     void upload_returns503_whenStorageNotConfigured() throws Exception {
         when(resolver.require(any(), anyString())).thenReturn(new Student());
         when(service.upload(any(), any())).thenThrow(new ImageStorageNotConfiguredException());
-        mvc.perform(multipart("/listings/images").file(file)).andExpect(status().isServiceUnavailable())
+        mvc.perform(multipart("/api/listings/images").file(file)).andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("Photo uploads are not configured"));
     }
 
@@ -67,7 +67,7 @@ class ListingImageControllerTest {
     void upload_returns502_whenStorageFails() throws Exception {
         when(resolver.require(any(), anyString())).thenReturn(new Student());
         when(service.upload(any(), any())).thenThrow(new ImageStorageException(400));
-        mvc.perform(multipart("/listings/images").file(file)).andExpect(status().isBadGateway())
+        mvc.perform(multipart("/api/listings/images").file(file)).andExpect(status().isBadGateway())
                 .andExpect(jsonPath("$.message").value("Couldn't store the photo. Please try again."));
     }
 }

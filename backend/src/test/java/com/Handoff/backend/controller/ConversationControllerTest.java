@@ -105,7 +105,7 @@ class ConversationControllerTest {
         Listing listing = listing(seller);
         Cookie session = loginSession("buyer@tulane.edu");
 
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(session))
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(session))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.listingId").value(listing.getId()))
                 .andExpect(jsonPath("$.itemName").value("Desk Lamp"))
@@ -128,17 +128,17 @@ class ConversationControllerTest {
         student("Buyer", "buyer@tulane.edu", "tulane.edu");
         Listing listing = listing(seller);
         Cookie session = loginSession("buyer@tulane.edu");
-        MvcResult first = mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(session))
+        MvcResult first = mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(session))
                 .andExpect(status().isCreated()).andReturn();
         long firstId = objectMapper.readTree(first.getResponse().getContentAsString()).get("id").asLong();
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(firstId));
         assertThat(conversationRepository.count()).isEqualTo(1);
     }
 
     @Test
     void start_notLoggedIn_returns401() throws Exception {
-        mockMvc.perform(post("/listings/1/conversation")).andExpect(status().isUnauthorized())
+        mockMvc.perform(post("/api/listings/1/conversation")).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("You must be logged in to message a seller"));
     }
 
@@ -146,7 +146,7 @@ class ConversationControllerTest {
     void start_ownListing_returns403() throws Exception {
         Student seller = student("Seller", "seller@tulane.edu", "tulane.edu");
         Listing listing = listing(seller);
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(loginSession("seller@tulane.edu")))
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(loginSession("seller@tulane.edu")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("You cannot message yourself about your own listing"));
     }
@@ -158,7 +158,7 @@ class ConversationControllerTest {
         Listing listing = listing(seller);
         listing.setStatus(ListingStatus.SOLD);
         listingRepository.save(listing);
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("This item has already been sold"));
     }
@@ -168,21 +168,21 @@ class ConversationControllerTest {
         Student seller = student("Seller", "seller@usf.edu", "usf.edu");
         student("Buyer", "buyer@tulane.edu", "tulane.edu");
         Listing listing = listing(seller);
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Listing not found"));
     }
 
     @Test
     void start_missingListing_returns404() throws Exception {
         student("Buyer", "buyer@tulane.edu", "tulane.edu");
-        mockMvc.perform(post("/listings/999999/conversation").cookie(loginSession("buyer@tulane.edu")))
+        mockMvc.perform(post("/api/listings/999999/conversation").cookie(loginSession("buyer@tulane.edu")))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.message").value("Listing not found"));
     }
 
     @Test
     void start_requesterWithoutProfile_returns404ProfileNotFound() throws Exception {
         Cookie session = loginAsNewStudent("buyer@tulane.edu");
-        mockMvc.perform(post("/listings/999999/conversation").cookie(session)).andExpect(status().isNotFound())
+        mockMvc.perform(post("/api/listings/999999/conversation").cookie(session)).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("Profile not found"));
     }
 
@@ -191,9 +191,9 @@ class ConversationControllerTest {
         Student seller = student("Seller", "seller@tulane.edu", "tulane.edu");
         student("Buyer", "buyer@tulane.edu", "tulane.edu");
         Listing listing = listing(seller);
-        mockMvc.perform(post("/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
+        mockMvc.perform(post("/api/listings/{id}/conversation", listing.getId()).cookie(loginSession("buyer@tulane.edu")))
                 .andExpect(status().isCreated());
-        mockMvc.perform(delete("/listings/{id}", listing.getId()).cookie(loginSession("seller@tulane.edu")))
+        mockMvc.perform(delete("/api/listings/{id}", listing.getId()).cookie(loginSession("seller@tulane.edu")))
                 .andExpect(status().isNoContent());
         assertThat(conversationRepository.count()).isZero();
     }
@@ -203,7 +203,7 @@ class ConversationControllerTest {
     private static final String LOGIN_MESSAGE = "You must be logged in to view conversations";
 
     private long startViaApi(long listingId, String email) throws Exception {
-        MvcResult result = mockMvc.perform(post("/listings/{id}/conversation", listingId).cookie(loginSession(email)))
+        MvcResult result = mockMvc.perform(post("/api/listings/{id}/conversation", listingId).cookie(loginSession(email)))
                 .andExpect(status().isCreated()).andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
     }

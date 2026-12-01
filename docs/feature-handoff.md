@@ -1,5 +1,26 @@
 # Two-Developer Workflow
 
+## Handoff Note: SSP1-160 Listing Endpoints Moved Under /api (Backend + Frontend)
+- **Cause:** on the deployed site only `/api/*` and `/auth/*` are forwarded to the API. Calls to `/listings...` were rewritten to `index.html`, so a student's profile showed "Could not load listings." (and every other listing call failed on the live site). `/listings/:id` is also a React page, so a forwarding rule for it is not possible; the endpoints moved instead.
+- **Path changes (old removed, no aliases):**
+
+| Method | Old path | New path |
+|--------|----------|----------|
+| GET | `/listings` | `/api/listings/feed` |
+| GET | `/listings/{id}` | `/api/listings/{id}` |
+| GET | `/listings/categories` | `/api/listings/categories` |
+| POST | `/listings` | `/api/listings` |
+| PUT | `/listings/{id}` | `/api/listings/{id}` |
+| PATCH | `/listings/{id}/status` | `/api/listings/{id}/status` |
+| DELETE | `/listings/{id}` | `/api/listings/{id}` |
+| POST | `/listings/images` | `/api/listings/images` |
+| POST | `/listings/{id}/reports` | `/api/listings/{id}/reports` |
+| POST | `/listings/{id}/conversation` | `/api/listings/{id}/conversation` |
+
+- **Unchanged:** request and response bodies, status codes and error messages. `GET /api/listings` (paginated browse) is untouched. Frontend page routes (`/listings/:id`, `/feed`, `/students/:id`) are untouched.
+- **Rule for all future endpoints:** put them under `/api/` or `/auth/`. `ApiPathPrefixTest` fails the build if a handler is registered anywhere else.
+- **Known gaps:** the legacy `/students` and `/students/{id}` routes (`StudentController`: GET/POST `/students`, PUT/DELETE `/students/{id}`) are still outside `/api`.
+
 ## Handoff Note: SSP1-157 @ Student Search (Backend + Frontend)
 - **Feature summary:** On the feed, typing `@` in the search bar looks up students at your school. Each suggestion shows name, email and school. Picking one fills the bar with `@Name` and opens their read-only profile at `/students/{studentId}`, which shows their profile card and their non-sold listings; each listing links to its page.
 - **Search endpoint (extended):** `GET /api/profiles/search?q=&page=&limit=` items are now `{ id, studentId, name, major, bio, email, schoolDomain }`, and `q` matches the profile name or the student email, case-insensitively. Same school only, the requester excluded, ordered by name then id. Errors are unchanged.

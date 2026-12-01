@@ -1,13 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   createListing,
+  getListing,
+  getListings,
   updateListingStatus,
   uploadListingImage,
 } from './listingService'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('uploadListingImage posts multipart to /listings/images and returns url', async () => {
+it('uploadListingImage posts multipart to /api/listings/images and returns url', async () => {
   const fetchMock = vi
     .fn()
     .mockResolvedValue(new Response(JSON.stringify({ url: 'https://a' })))
@@ -16,7 +18,7 @@ it('uploadListingImage posts multipart to /listings/images and returns url', asy
     await uploadListingImage(new Blob(['photo'], { type: 'image/jpeg' }))
   ).toEqual({ url: 'https://a' })
   const [path, options] = fetchMock.mock.calls[0]
-  expect(path).toMatch(/\/listings\/images$/)
+  expect(path).toMatch(/\/api\/listings\/images$/)
   expect(options.method).toBe('POST')
   expect(options.body).toBeInstanceOf(FormData)
   expect((options.body as FormData).get('file')).toBeInstanceOf(File)
@@ -51,7 +53,21 @@ it('updateListingStatus patches the status and returns the listing', async () =>
     status: 'SOLD',
   })
   const [path, options] = fetchMock.mock.calls[0]
-  expect(path).toMatch(/\/listings\/5\/status$/)
+  expect(path).toMatch(/\/api\/listings\/5\/status$/)
   expect(options.method).toBe('PATCH')
   expect(JSON.parse(options.body)).toEqual({ status: 'SOLD' })
+})
+
+it('getListings requests the feed under /api', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('[]'))
+  vi.stubGlobal('fetch', fetchMock)
+  await getListings()
+  expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/listings\/feed$/)
+})
+
+it('getListing requests one listing under /api', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response('{}'))
+  vi.stubGlobal('fetch', fetchMock)
+  await getListing(5)
+  expect(fetchMock.mock.calls[0][0]).toMatch(/\/api\/listings\/5$/)
 })

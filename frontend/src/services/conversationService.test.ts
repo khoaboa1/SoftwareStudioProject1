@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getConversation, getMessages, sendMessage, sortNewestFirst, toSummary, type Conversation } from './conversationService'
+import { getConversation, startConversation, getMessages, sendMessage, sortNewestFirst, toSummary, type Conversation } from './conversationService'
 
 function stubFetch(body: unknown, status = 200) {
   const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }))
@@ -82,5 +82,14 @@ describe('sortNewestFirst', () => {
     const older = conv(1, '2026-11-01T00:00:00Z', { lastMessage: { content: 'new news', senderId: 7, createdAt: '2026-11-10T00:00:00Z' } })
     const newer = conv(2, '2026-11-05T00:00:00Z')
     expect(sortNewestFirst([newer, older]).map((c) => c.id)).toEqual([1, 2])
+  })
+
+  it('startConversation POSTs to the listing conversation path under /api', async () => {
+    const fetchMock = stubFetch({ id: 9, listingId: 2 })
+
+    await startConversation(2)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/listings\/2\/conversation$/)
+    expect(options.method).toBe('POST')
   })
 })

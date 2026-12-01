@@ -102,11 +102,11 @@ class ListingControllerTest {
         String body = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
 
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(body))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.itemName").value("Desk Lamp"))
                 .andExpect(jsonPath("$.sellerName").value("Jane Doe"));
 
-        mockMvc.perform(get("/listings").cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].itemName").value("Desk Lamp"));
     }
 
@@ -115,7 +115,7 @@ class ListingControllerTest {
         String body = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
 
-        mockMvc.perform(post("/listings").contentType("application/json").content(body))
+        mockMvc.perform(post("/api/listings").contentType("application/json").content(body))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -126,7 +126,7 @@ class ListingControllerTest {
         String body = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "SHINY", "FURNITURE"));
 
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(body))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(body))
                 .andExpect(status().isBadRequest());
     }
 
@@ -137,7 +137,7 @@ class ListingControllerTest {
         String body = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("0"), "GOOD", "FURNITURE"));
 
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(body))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(body))
                 .andExpect(status().isBadRequest());
     }
 
@@ -149,7 +149,7 @@ class ListingControllerTest {
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
         MvcResult createResult = mockMvc
-                .perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+                .perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andReturn();
         Long listingId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
@@ -157,11 +157,11 @@ class ListingControllerTest {
                 new CreateListingRequest("Mini Fridge", "Barely used", new BigDecimal("40.00"), "LIKE_NEW", "KITCHEN"));
 
         mockMvc.perform(
-                put("/listings/" + listingId).cookie(session).contentType("application/json").content(updateBody))
+                put("/api/listings/" + listingId).cookie(session).contentType("application/json").content(updateBody))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.itemName").value("Mini Fridge"))
                 .andExpect(jsonPath("$.price").value(40.00));
 
-        mockMvc.perform(get("/listings/" + listingId).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + listingId).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.itemName").value("Mini Fridge"))
                 .andExpect(jsonPath("$.description").value("Barely used")).andExpect(jsonPath("$.price").value(40.00))
                 .andExpect(jsonPath("$.condition").value("LIKE_NEW"))
@@ -174,7 +174,7 @@ class ListingControllerTest {
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
         MvcResult createResult = mockMvc
-                .perform(post("/listings").cookie(ownerSession).contentType("application/json").content(createBody))
+                .perform(post("/api/listings").cookie(ownerSession).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andReturn();
         Long listingId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
@@ -183,7 +183,7 @@ class ListingControllerTest {
                 new CreateListingRequest("Mini Fridge", "Barely used", new BigDecimal("40.00"), "LIKE_NEW", "KITCHEN"));
 
         mockMvc.perform(
-                put("/listings/" + listingId).cookie(otherSession).contentType("application/json").content(updateBody))
+                put("/api/listings/" + listingId).cookie(otherSession).contentType("application/json").content(updateBody))
                 .andExpect(status().isForbidden());
     }
 
@@ -193,7 +193,7 @@ class ListingControllerTest {
         String updateBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Mini Fridge", "Barely used", new BigDecimal("40.00"), "LIKE_NEW", "KITCHEN"));
 
-        mockMvc.perform(put("/listings/999999").cookie(session).contentType("application/json").content(updateBody))
+        mockMvc.perform(put("/api/listings/999999").cookie(session).contentType("application/json").content(updateBody))
                 .andExpect(status().isNotFound());
     }
 
@@ -202,7 +202,7 @@ class ListingControllerTest {
         String updateBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Mini Fridge", "Barely used", new BigDecimal("40.00"), "LIKE_NEW", "KITCHEN"));
 
-        mockMvc.perform(put("/listings/1").contentType("application/json").content(updateBody))
+        mockMvc.perform(put("/api/listings/1").contentType("application/json").content(updateBody))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -215,13 +215,13 @@ class ListingControllerTest {
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
         MvcResult createResult = mockMvc
-                .perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+                .perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andReturn();
         Long listingId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(delete("/listings/" + listingId).cookie(session)).andExpect(status().isNoContent());
+        mockMvc.perform(delete("/api/listings/" + listingId).cookie(session)).andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/listings").cookie(session)).andExpect(status().isOk()).andExpect(jsonPath("$").isArray())
+        mockMvc.perform(get("/api/listings/feed").cookie(session)).andExpect(status().isOk()).andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
@@ -231,24 +231,24 @@ class ListingControllerTest {
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
         MvcResult createResult = mockMvc
-                .perform(post("/listings").cookie(ownerSession).contentType("application/json").content(createBody))
+                .perform(post("/api/listings").cookie(ownerSession).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andReturn();
         Long listingId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
         Cookie otherSession = loginAsNewStudent("bob@tulane.edu");
-        mockMvc.perform(delete("/listings/" + listingId).cookie(otherSession)).andExpect(status().isForbidden());
+        mockMvc.perform(delete("/api/listings/" + listingId).cookie(otherSession)).andExpect(status().isForbidden());
     }
 
     @Test
     void deleteListing_listingDoesNotExist_returnsNotFound() throws Exception {
         Cookie session = loginAsNewStudent("jane@tulane.edu");
 
-        mockMvc.perform(delete("/listings/999999").cookie(session)).andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/listings/999999").cookie(session)).andExpect(status().isNotFound());
     }
 
     @Test
     void getCategories_returnsAllCategoryValues() throws Exception {
-        mockMvc.perform(get("/listings/categories")).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/categories")).andExpect(status().isOk())
                 .andExpect(jsonPath("$", org.hamcrest.Matchers.containsInAnyOrder("FURNITURE", "ELECTRONICS", "KITCHEN",
                         "DECOR", "CLOTHING", "OTHER")));
     }
@@ -260,10 +260,10 @@ class ListingControllerTest {
         profileRepository.save(new Profile(seller, "Jane Doe", "CS", null, "tulane.edu"));
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/listings").cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sellerVerified").value(true));
     }
 
@@ -282,7 +282,7 @@ class ListingControllerTest {
                 Category.FURNITURE, bob);
         listingRepository.save(bobListing);
 
-        mockMvc.perform(get("/listings").cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/feed").cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sellerVerified").value(false));
     }
 
@@ -293,15 +293,15 @@ class ListingControllerTest {
         profileRepository.save(new Profile(seller, "Jane Doe", "CS", null, "tulane.edu"));
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated());
 
         MvcResult createResult = mockMvc
-                .perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+                .perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andReturn();
         Long listingId = objectMapper.readTree(createResult.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(get("/listings/" + listingId).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + listingId).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.sellerVerified").value(true));
     }
 
@@ -320,7 +320,7 @@ class ListingControllerTest {
                 Category.FURNITURE, bob);
         bobListing = listingRepository.save(bobListing);
 
-        mockMvc.perform(get("/listings/" + bobListing.getId()).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + bobListing.getId()).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.sellerVerified").value(false));
     }
 
@@ -333,7 +333,7 @@ class ListingControllerTest {
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
 
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.sellerVerified").value(true));
     }
 
@@ -344,18 +344,18 @@ class ListingControllerTest {
         profileRepository.save(new Profile(seller, "Jane Doe", "CS", null, "tulane.edu"));
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated());
         Long listingId = objectMapper
                 .readTree(mockMvc
-                        .perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+                        .perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                         .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString())
                 .get("id").asLong();
 
         String updateBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Mini Fridge", "Barely used", new BigDecimal("40.00"), "LIKE_NEW", "KITCHEN"));
         mockMvc.perform(
-                put("/listings/" + listingId).cookie(session).contentType("application/json").content(updateBody))
+                put("/api/listings/" + listingId).cookie(session).contentType("application/json").content(updateBody))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.sellerVerified").value(true));
     }
 
@@ -366,7 +366,7 @@ class ListingControllerTest {
         profileRepository.save(new Profile(seller, "Jane Doe", "CS", null, "tulane.edu"));
         String createBody = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
-        mockMvc.perform(post("/listings").cookie(session).contentType("application/json").content(createBody))
+        mockMvc.perform(post("/api/listings").cookie(session).contentType("application/json").content(createBody))
                 .andExpect(status().isCreated());
 
         mockMvc.perform(get("/api/listings").cookie(session)).andExpect(status().isOk())
@@ -392,7 +392,7 @@ class ListingControllerTest {
                 Category.FURNITURE, bob);
         bobListing = listingRepository.save(bobListing);
 
-        MvcResult result = mockMvc.perform(get("/listings/" + bobListing.getId()).cookie(session))
+        MvcResult result = mockMvc.perform(get("/api/listings/" + bobListing.getId()).cookie(session))
                 .andExpect(status().isOk()).andReturn();
 
         String body = result.getResponse().getContentAsString();
@@ -418,7 +418,7 @@ class ListingControllerTest {
         String body = objectMapper.writeValueAsString(
                 new CreateListingRequest("Desk Lamp", "Works great", new BigDecimal("10.00"), "GOOD", "FURNITURE"));
         MvcResult result = mockMvc
-                .perform(post("/listings").cookie(session).contentType("application/json").content(body))
+                .perform(post("/api/listings").cookie(session).contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
     }
@@ -436,19 +436,19 @@ class ListingControllerTest {
         Cookie session = loginAsNewStudent("jane@tulane.edu");
         Long listingId = createListingWithProfile(session, "jane@tulane.edu");
 
-        mockMvc.perform(get("/listings/" + listingId).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + listingId).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         Listing listing = listingRepository.findById(listingId).orElseThrow();
         listing.setStatus(ListingStatus.PENDING);
         listingRepository.save(listing);
-        mockMvc.perform(get("/listings/" + listingId).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + listingId).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
         listing = listingRepository.findById(listingId).orElseThrow();
         listing.setStatus(null);
         listingRepository.save(listing);
-        mockMvc.perform(get("/listings/" + listingId).cookie(session)).andExpect(status().isOk())
+        mockMvc.perform(get("/api/listings/" + listingId).cookie(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
@@ -458,7 +458,7 @@ class ListingControllerTest {
         Long listingId = createListingWithProfile(session, "jane@tulane.edu");
 
         for (String value : new String[] { "PENDING", "SOLD", "ACTIVE" }) {
-            mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(session).contentType("application/json")
+            mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(session).contentType("application/json")
                     .content(statusBody(value))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value(value))
                     .andExpect(jsonPath("$.id").value(listingId));
             assertEquals(ListingStatus.valueOf(value), storedStatus(listingId));
@@ -470,7 +470,7 @@ class ListingControllerTest {
         Cookie session = loginAsNewStudent("jane@tulane.edu");
         Long listingId = createListingWithProfile(session, "jane@tulane.edu");
 
-        mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(session).contentType("application/json")
+        mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(session).contentType("application/json")
                 .content(statusBody("sold"))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SOLD"));
         assertEquals(ListingStatus.SOLD, storedStatus(listingId));
     }
@@ -481,7 +481,7 @@ class ListingControllerTest {
         Long listingId = createListingWithProfile(session, "jane@tulane.edu");
 
         for (String value : new String[] { "DELETED", "DRAFT", "INACTIVE", "BANANA", "", "  ", null }) {
-            mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(session).contentType("application/json")
+            mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(session).contentType("application/json")
                     .content(statusBody(value))).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value("status must be one of ACTIVE, PENDING, SOLD"));
             assertEquals(ListingStatus.ACTIVE, storedStatus(listingId));
@@ -496,18 +496,18 @@ class ListingControllerTest {
         Cookie otherSession = loginAsNewStudent("bob@tulane.edu");
         Student bob = studentRepository.findByEmail("bob@tulane.edu").orElseThrow();
         profileRepository.save(new Profile(bob, "Bob", "CS", null, "tulane.edu"));
-        mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
+        mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
                 .content(statusBody("SOLD"))).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("You do not have permission to modify this listing"));
 
         bob = studentRepository.findByEmail("bob@tulane.edu").orElseThrow();
         bob.setRole(Role.ADMIN);
         studentRepository.save(bob);
-        mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
+        mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
                 .content(statusBody("SOLD"))).andExpect(status().isForbidden());
 
         // A non-owner gets 403 even for an invalid value, so the value check never leaks ahead of ownership.
-        mockMvc.perform(patch("/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
+        mockMvc.perform(patch("/api/listings/" + listingId + "/status").cookie(otherSession).contentType("application/json")
                 .content(statusBody("BANANA"))).andExpect(status().isForbidden());
         assertEquals(ListingStatus.ACTIVE, storedStatus(listingId));
     }
@@ -516,13 +516,13 @@ class ListingControllerTest {
     void updateStatus_missingListingIs404() throws Exception {
         Cookie session = loginAsNewStudent("jane@tulane.edu");
 
-        mockMvc.perform(patch("/listings/999999/status").cookie(session).contentType("application/json")
+        mockMvc.perform(patch("/api/listings/999999/status").cookie(session).contentType("application/json")
                 .content(statusBody("SOLD"))).andExpect(status().isNotFound());
     }
 
     @Test
     void updateStatus_requiresLogin() throws Exception {
-        mockMvc.perform(patch("/listings/1/status").contentType("application/json").content(statusBody("SOLD")))
+        mockMvc.perform(patch("/api/listings/1/status").contentType("application/json").content(statusBody("SOLD")))
                 .andExpect(status().isUnauthorized());
     }
 }

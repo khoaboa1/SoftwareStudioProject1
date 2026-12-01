@@ -69,7 +69,7 @@ class ReportControllerTest {
     Student seller = student("Seller", "seller@tulane.edu", "tulane.edu");
     Student reporter = student("Reporter", "reporter@tulane.edu", "tulane.edu");
     Listing item = listing(seller);
-    String url = "/listings/" + item.getId() + "/reports";
+    String url = "/api/listings/" + item.getId() + "/reports";
     mvc.perform(post(url).contentType("application/json").content("{\"reason\":\"SCAM\",\"details\":\" suspicious \"}"))
         .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.message").value("You must be logged in to report a listing"));
     mvc.perform(post(url).cookie(session(reporter)).contentType("application/json")
@@ -79,7 +79,7 @@ class ReportControllerTest {
     mvc.perform(post(url).cookie(session(reporter)).contentType("application/json")
         .content("{\"reason\":\"SCAM\"}"))
         .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("You have already reported this listing"));
-    mvc.perform(delete("/listings/" + item.getId()).cookie(session(seller)))
+    mvc.perform(delete("/api/listings/" + item.getId()).cookie(session(seller)))
         .andExpect(status().isNoContent());
     assertThat(reports.count()).isZero();
   }
@@ -88,7 +88,7 @@ class ReportControllerTest {
     Student seller = student("Seller", "seller@tulane.edu", "tulane.edu");
     Student other = student("Other", "other@usf.edu", "usf.edu");
     Listing item = listing(seller);
-    String url = "/listings/" + item.getId() + "/reports";
+    String url = "/api/listings/" + item.getId() + "/reports";
     mvc.perform(post(url).cookie(session(seller)).contentType("application/json")
         .content("{\"reason\":\"SPAM\"}"))
         .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("You cannot report your own listing"));
