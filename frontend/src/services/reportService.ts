@@ -24,7 +24,7 @@ export function reportListing(
   listingId: number,
   input: { reason: ReportReason; details?: string }
 ): Promise<Report> {
-  return request<Report>(`/listings/${listingId}/reports`, {
+  return request<Report>(`/api/listings/${listingId}/reports`, {
     method: 'POST',
     body: JSON.stringify(input),
   })

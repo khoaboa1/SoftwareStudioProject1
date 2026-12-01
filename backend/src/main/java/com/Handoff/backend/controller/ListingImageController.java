@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/listings/images")
+@RequestMapping("/api/listings/images")
 public class ListingImageController {
     private final ListingImageService imageService;
     private final CurrentStudentResolver currentStudentResolver;

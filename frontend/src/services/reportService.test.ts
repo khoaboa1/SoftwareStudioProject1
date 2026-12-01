@@ -8,7 +8,7 @@ it('posts a report with its reason and optional details', async () => {
   vi.stubGlobal('fetch', fetchMock)
   await reportListing(7, { reason: 'SCAM', details: 'Fake item' })
   const [url, options] = fetchMock.mock.calls[0]
-  expect(url).toMatch(/\/listings\/7\/reports$/)
+  expect(url).toMatch(/\/api\/listings\/7\/reports$/)
   expect(options.method).toBe('POST')
   expect(JSON.parse(options.body)).toEqual({
     reason: 'SCAM',

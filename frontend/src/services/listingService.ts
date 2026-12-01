@@ -63,15 +63,15 @@ export function searchListings(
 }
 
 export function getListings(): Promise<Listing[]> {
-  return request<Listing[]>('/listings')
+  return request<Listing[]>('/api/listings/feed')
 }
 
 export function getListing(id: number): Promise<Listing> {
-  return request<Listing>(`/listings/${id}`)
+  return request<Listing>(`/api/listings/${id}`)
 }
 
 export function getCategories(): Promise<Category[]> {
-  return request<Category[]>('/listings/categories')
+  return request<Category[]>('/api/listings/categories')
 }
 
 export function createListing(input: {
@@ -82,7 +82,7 @@ export function createListing(input: {
   category: Category
   imageUrls: string[]
 }): Promise<Listing> {
-  return request<Listing>('/listings', {
+  return request<Listing>('/api/listings', {
     method: 'POST',
     body: JSON.stringify(input),
   })
@@ -99,7 +99,7 @@ export function updateListing(
     imageUrls: string[]
   }
 ): Promise<Listing> {
-  return request<Listing>(`/listings/${id}`, {
+  return request<Listing>(`/api/listings/${id}`, {
     method: 'PUT',
     body: JSON.stringify(input),
   })
@@ -109,18 +109,21 @@ export function updateListingStatus(
   id: number,
   status: ListingStatus
 ): Promise<Listing> {
-  return request<Listing>(`/listings/${id}/status`, {
+  return request<Listing>(`/api/listings/${id}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   })
 }
 
 export function deleteListing(id: number): Promise<void> {
-  return request<void>(`/listings/${id}`, { method: 'DELETE' })
+  return request<void>(`/api/listings/${id}`, { method: 'DELETE' })
 }
 
 export function uploadListingImage(file: Blob): Promise<{ url: string }> {
   const body = new FormData()
   body.append('file', file, 'photo.jpg')
-  return request<{ url: string }>('/listings/images', { method: 'POST', body })
+  return request<{ url: string }>('/api/listings/images', {
+    method: 'POST',
+    body,
+  })
 }
