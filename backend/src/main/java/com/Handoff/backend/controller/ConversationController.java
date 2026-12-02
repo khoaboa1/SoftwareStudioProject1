@@ -33,7 +33,7 @@ public class ConversationController {
         this.currentStudentResolver = currentStudentResolver;
     }
 
-    @PostMapping("/listings/{id}/conversation")
+    @PostMapping("/api/listings/{id}/conversation")
     public ResponseEntity<ConversationResponse> startConversation(@PathVariable Long id, HttpServletRequest request) {
         Student buyer = currentStudentResolver.require(request, "You must be logged in to message a seller");
         var result = conversationService.startOrReopen(id, buyer);

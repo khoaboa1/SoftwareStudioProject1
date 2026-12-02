@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AuthCookiesTest {
 
@@ -18,7 +19,7 @@ class AuthCookiesTest {
     @Test
     void write_setsHttpOnlyLaxAccessAndRefreshCookies() {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new AuthCookies(false).write(response, SESSION);
+        new AuthCookies(false, "Lax").write(response, SESSION);
         List<String> headers = response.getHeaders(HttpHeaders.SET_COOKIE);
         assertThat(headers).hasSize(2);
         assertThat(headers.get(0)).startsWith("sb-access=access-token;").contains("Path=/;").contains("Max-Age=3600")
@@ -30,17 +31,38 @@ class AuthCookiesTest {
     @Test
     void write_marksCookiesSecureWhenConfigured() {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new AuthCookies(true).write(response, SESSION);
+        new AuthCookies(true, "Lax").write(response, SESSION);
         assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).allMatch(header -> header.contains("Secure"));
     }
 
     @Test
     void clear_expiresBothCookies() {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        new AuthCookies(false).clear(response);
+        new AuthCookies(false, "Lax").clear(response);
         List<String> headers = response.getHeaders(HttpHeaders.SET_COOKIE);
         assertThat(headers).hasSize(2);
         assertThat(headers.get(0)).startsWith("sb-access=;").contains("Max-Age=0").contains("Path=/;");
         assertThat(headers.get(1)).startsWith("sb-refresh=;").contains("Max-Age=0").contains("Path=/auth");
+    }
+
+    @Test
+    void write_usesConfiguredSameSiteForCrossSiteDeploys() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new AuthCookies(true, "None").write(response, SESSION);
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE))
+                .allMatch(header -> header.contains("SameSite=None") && header.contains("Secure"));
+    }
+
+    @Test
+    void clear_usesConfiguredSameSiteSoBrowsersAcceptTheExpiry() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        new AuthCookies(true, "None").clear(response);
+        assertThat(response.getHeaders(HttpHeaders.SET_COOKIE)).allMatch(header -> header.contains("SameSite=None"));
+    }
+
+    @Test
+    void sameSiteNoneWithoutSecureIsRejected() {
+        assertThatThrownBy(() -> new AuthCookies(false, "None")).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("AUTH_COOKIE_SECURE");
     }
 }

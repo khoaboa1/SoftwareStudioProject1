@@ -153,9 +153,9 @@ class AdminControllerTest {
     Listing remote = listing(other);
     seller.setSuspended(true);
     students.save(seller);
-    mvc.perform(get("/listings/" + local.getId()).cookie(session(admin))).andExpect(status().isNotFound());
-    mvc.perform(delete("/listings/" + remote.getId()).cookie(session(admin))).andExpect(status().isNotFound());
-    mvc.perform(delete("/listings/" + local.getId()).cookie(session(admin))).andExpect(status().isNoContent());
+    mvc.perform(get("/api/listings/" + local.getId()).cookie(session(admin))).andExpect(status().isNotFound());
+    mvc.perform(delete("/api/listings/" + remote.getId()).cookie(session(admin))).andExpect(status().isNotFound());
+    mvc.perform(delete("/api/listings/" + local.getId()).cookie(session(admin))).andExpect(status().isNoContent());
     assertThat(listings.findById(local.getId())).isEmpty();
   }
 }

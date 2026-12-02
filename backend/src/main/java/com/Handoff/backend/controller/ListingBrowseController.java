@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * HTTP boundary for the paginated marketplace browse API introduced by SSP1-90. The existing {@code
- * /listings} controller remains unchanged for clients that still expect a bare JSON array.
+ * HTTP boundary for the paginated marketplace browse API introduced by SSP1-90. The bare-array list lives at {@code
+ * /api/listings/feed} for clients that still expect a plain JSON array.
  */
 @RestController
 @RequestMapping("/api/listings")

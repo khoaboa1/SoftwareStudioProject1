@@ -50,7 +50,7 @@ export function getConversations(): Promise<Conversation[]> {
 }
 
 export function startConversation(listingId: number): Promise<Conversation> {
-  return request<Conversation>(`/listings/${listingId}/conversation`, {
+  return request<Conversation>(`/api/listings/${listingId}/conversation`, {
     method: 'POST',
   })
 }
