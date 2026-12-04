@@ -6,10 +6,19 @@ import { MessageBubble } from './MessageBubble'
 // Contract: <MessageBubble content createdAt mine status? onRetry? />
 // Renders an <li data-mine="true|false">. status: 'sent' (default) | 'sending' | 'failed'.
 
-const base = { content: 'Is it still available?', createdAt: '2026-11-13T10:00:00Z' }
+const base = {
+  content: 'Is it still available?',
+  createdAt: '2026-11-13T10:00:00Z',
+}
 
-function renderBubble(props: Partial<React.ComponentProps<typeof MessageBubble>> = {}) {
-  return render(<ul><MessageBubble {...base} mine={false} {...props} /></ul>)
+function renderBubble(
+  props: Partial<React.ComponentProps<typeof MessageBubble>> = {}
+) {
+  return render(
+    <ul>
+      <MessageBubble {...base} mine={false} {...props} />
+    </ul>
+  )
 }
 
 describe('MessageBubble', () => {
@@ -17,14 +26,21 @@ describe('MessageBubble', () => {
     renderBubble()
 
     expect(screen.getByText('Is it still available?')).toBeInTheDocument()
-    expect(screen.getByRole('listitem').querySelector('time')).toHaveAttribute('dateTime', base.createdAt)
+    expect(screen.getByRole('listitem').querySelector('time')).toHaveAttribute(
+      'dateTime',
+      base.createdAt
+    )
   })
 
   it('marks whose message it is', () => {
     const { rerender } = renderBubble({ mine: true })
     expect(screen.getByRole('listitem')).toHaveAttribute('data-mine', 'true')
 
-    rerender(<ul><MessageBubble {...base} mine={false} /></ul>)
+    rerender(
+      <ul>
+        <MessageBubble {...base} mine={false} />
+      </ul>
+    )
     expect(screen.getByRole('listitem')).toHaveAttribute('data-mine', 'false')
   })
 
@@ -46,6 +62,23 @@ describe('MessageBubble', () => {
     renderBubble({ mine: true })
 
     expect(screen.queryByText(/Not sent/)).not.toBeInTheDocument()
-    expect(screen.getByRole('listitem')).not.toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('listitem')).not.toHaveAttribute(
+      'aria-busy',
+      'true'
+    )
+  })
+
+  describe('MessageBubble long words', () => {
+    it('lets a long unbroken word wrap inside the bubble', () => {
+      const word = 'x'.repeat(300)
+      render(
+        <MessageBubble
+          content={word}
+          createdAt="2026-11-13T10:00:00Z"
+          mine={false}
+        />
+      )
+      expect(screen.getByText(word)).toHaveClass('wrap-anywhere')
+    })
   })
 })

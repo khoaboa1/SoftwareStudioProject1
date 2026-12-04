@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -668,5 +675,71 @@ describe('ConversationPage sold badge', () => {
     expect(
       screen.getByRole('link', { name: 'Desk Lamp' }).parentElement
     ).toContainElement(badge)
+  })
+})
+
+describe('ConversationPage scroll following', () => {
+  let scrollSpy: ReturnType<typeof vi.fn>
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.mocked(getConversation).mockReset().mockResolvedValue(conversation)
+    vi.mocked(getMessages)
+      .mockReset()
+      .mockResolvedValueOnce([message(1, 7, 'Old news')])
+      .mockResolvedValue([message(2, 7, 'New reply')])
+    vi.mocked(sendMessage)
+      .mockReset()
+      .mockReturnValue(new Promise(() => {}))
+    scrollSpy = vi.fn()
+    Element.prototype.scrollIntoView = scrollSpy
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  async function openAndScrollTo(scrollTop: number) {
+    renderChat()
+    await screen.findByText('Old news')
+    const list = messageList()
+    Object.defineProperty(list, 'scrollHeight', {
+      configurable: true,
+      value: 1000,
+    })
+    Object.defineProperty(list, 'clientHeight', {
+      configurable: true,
+      value: 400,
+    })
+    Object.defineProperty(list, 'scrollTop', {
+      configurable: true,
+      value: scrollTop,
+    })
+    fireEvent.scroll(list)
+    scrollSpy.mockClear()
+  }
+  async function poll() {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_MS)
+    })
+    await screen.findByText('New reply')
+  }
+  it('stays put when a message arrives while reading older ones', async () => {
+    await openAndScrollTo(100)
+    await poll()
+    expect(scrollSpy).not.toHaveBeenCalled()
+  })
+  it('follows a new message when already near the bottom', async () => {
+    await openAndScrollTo(560)
+    await poll()
+    expect(scrollSpy).toHaveBeenCalled()
+  })
+  it('jumps to my own message even when scrolled up', async () => {
+    await openAndScrollTo(100)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+      target: { value: 'Mine now' },
+    })
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Message' }), {
+      key: 'Enter',
+    })
+    await screen.findByText('Mine now', { selector: 'li div' })
+    expect(scrollSpy).toHaveBeenCalled()
   })
 })

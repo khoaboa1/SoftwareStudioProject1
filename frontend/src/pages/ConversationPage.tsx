@@ -16,6 +16,7 @@ import {
 } from '../services/conversationService'
 
 const POLL_MS = 5000
+const NEAR_BOTTOM_PX = 80
 
 type MessageWithStatus = Message & { status?: 'sending' | 'failed' }
 
@@ -79,6 +80,8 @@ function ConversationChat({ id }: { id: string | undefined }) {
 
   const listRef = useRef<HTMLUListElement>(null)
   const cursorRef = useRef<number | undefined>(undefined)
+  /* False while the reader is scrolled up in older messages. */
+  const followRef = useRef(true)
 
   const { state: convState, reload: reloadConv } = useAsyncResource(
     () => getConversation(conversationId),
@@ -158,6 +161,7 @@ function ConversationChat({ id }: { id: string | undefined }) {
 
   /* Keep the newest message in view. */
   useEffect(() => {
+    if (!followRef.current) return
     listRef.current?.lastElementChild?.scrollIntoView({ block: 'end' })
   }, [messages])
 
@@ -196,6 +200,7 @@ function ConversationChat({ id }: { id: string | undefined }) {
   )
 
   function handleSend(content: string) {
+    followRef.current = true
     setSendError(null)
     const tempId = -Date.now()
     setMessages((prev) => [
@@ -285,6 +290,12 @@ function ConversationChat({ id }: { id: string | undefined }) {
         ref={listRef}
         aria-label="Messages"
         className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto"
+        onScroll={(event) => {
+          const list = event.currentTarget
+          followRef.current =
+            list.scrollHeight - list.scrollTop - list.clientHeight <=
+            NEAR_BOTTOM_PX
+        }}
       >
         {messages.map((message) => (
           <MessageBubble
