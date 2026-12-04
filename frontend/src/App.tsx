@@ -109,21 +109,15 @@ function App() {
           }
         />
         <Route
-          path="/inbox"
           element={
             <RequireAuth>
               <InboxPage />
             </RequireAuth>
           }
-        />
-        <Route
-          path="/conversations/:id"
-          element={
-            <RequireAuth>
-              <ConversationPage />
-            </RequireAuth>
-          }
-        />
+        >
+          <Route path="/inbox" element={<></>} />
+          <Route path="/conversations/:id" element={<ConversationPage />} />
+        </Route>
         <Route
           path="/admin"
           element={
