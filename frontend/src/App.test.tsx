@@ -25,6 +25,13 @@ vi.mock('./services/profileService', async (importOriginal) => ({
   getMyProfileOrNull: vi.fn(),
 }))
 
+vi.mock('./services/conversationService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./services/conversationService')>()),
+  getConversations: vi.fn().mockResolvedValue([]),
+  getConversation: vi.fn().mockReturnValue(new Promise(() => {})),
+  getMessages: vi.fn().mockResolvedValue([]),
+}))
+
 const student = {
   id: 1,
   studentName: 'Jane Doe',
@@ -125,5 +132,32 @@ describe('/profile route', () => {
     expect(
       screen.queryByRole('heading', { level: 1, name: 'My profile' })
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('message routes', () => {
+  beforeEach(() => {
+    vi.mocked(getCurrentStudent).mockReset()
+    vi.mocked(getMyProfileOrNull).mockReset()
+  })
+  it.each(['/inbox', '/conversations/5'])(
+    'shows both panes under one header at %s',
+    async (path) => {
+      vi.mocked(getCurrentStudent).mockResolvedValue(student)
+      vi.mocked(getMyProfileOrNull).mockResolvedValue(profile)
+      renderAt(path)
+      expect(
+        await screen.findByRole('complementary', { name: 'Conversations' })
+      ).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Chat' })).toBeInTheDocument()
+      expect(screen.getAllByRole('banner')).toHaveLength(1)
+    }
+  )
+  it('sends a logged-out visitor to the login page', async () => {
+    vi.mocked(getCurrentStudent).mockResolvedValue(null)
+    renderAt('/conversations/5')
+    expect(
+      await screen.findByRole('button', { name: 'Log in' })
+    ).toBeInTheDocument()
   })
 })
