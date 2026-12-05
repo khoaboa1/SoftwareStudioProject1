@@ -166,6 +166,25 @@ describe('MessagesMenu', () => {
     expect(rows[1]).toHaveTextContent('No messages yet')
   })
 
+  it('spans the screen on phones instead of hanging off the button', async () => {
+    vi.mocked(getConversations).mockResolvedValue([])
+    renderMenu()
+    const button = screen.getByRole('button', { name: /message/i })
+    await userEvent.setup().click(button)
+    const panel = screen.getByRole('region', { name: 'Messages' })
+
+    expect(button.parentElement).toHaveClass('sm:relative')
+    expect(button.parentElement).not.toHaveClass('relative')
+    expect(panel).toHaveClass(
+      'absolute',
+      'inset-x-4',
+      'sm:left-auto',
+      'sm:right-0',
+      'sm:w-72'
+    )
+    expect(panel).not.toHaveClass('right-0', 'w-72')
+  })
+
   it('shows only the icon on phones but keeps the button name', () => {
     renderMenu()
     expect(screen.getByRole('button', { name: 'Message' })).toBeInTheDocument()
