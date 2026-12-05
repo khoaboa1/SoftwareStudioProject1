@@ -25,7 +25,9 @@ describe('ListingThumbnail', () => {
       url
     )
     expect(screen.getByRole('img', { name: 'Mini Fridge' })).toHaveClass(
-      'object-cover'
+      'absolute',
+      'inset-0',
+      'object-contain'
     )
     expect(container.firstChild).toHaveClass('aspect-[4/3]')
   })
@@ -66,5 +68,42 @@ describe('ListingThumbnail', () => {
     expect(
       screen.getByRole('img', { name: 'Tall photo' }).parentElement
     ).toHaveClass('aspect-[4/3]', 'overflow-hidden')
+  })
+
+  it('fills the space around the whole photo with a blurred copy of it', () => {
+    const url = 'https://example.com/tall.jpg'
+    const { container } = render(
+      <ListingThumbnail
+        category="FURNITURE"
+        imageUrl={url}
+        itemName="Tall photo"
+      />
+    )
+
+    const backdrop = container.querySelector('img[aria-hidden="true"]')
+    expect(backdrop).toHaveAttribute('src', url)
+    expect(backdrop).toHaveAttribute('alt', '')
+    expect(backdrop).toHaveClass(
+      'absolute',
+      'inset-0',
+      'object-cover',
+      'blur-xl'
+    )
+  })
+
+  it('removes the blurred copy too when the photo fails to load', () => {
+    const { container } = render(
+      <ListingThumbnail
+        category="FURNITURE"
+        imageUrl="https://example.com/broken.jpg"
+        itemName="Broken photo"
+      />
+    )
+    fireEvent.error(screen.getByRole('img', { name: 'Broken photo' }))
+
+    expect(container.querySelectorAll('img')).toHaveLength(0)
+    expect(
+      screen.getByRole('img', { name: 'Furniture listing' })
+    ).toBeInTheDocument()
   })
 })
