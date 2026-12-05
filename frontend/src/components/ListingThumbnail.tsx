@@ -37,7 +37,7 @@ export function ListingThumbnail({
   if (imageUrl && failedUrl !== imageUrl) {
     return (
       <div
-        className={`flex aspect-[4/3] items-center justify-center bg-accent-50 ${className ?? ''}`}
+        className={`flex aspect-[4/3] items-center overflow-hidden justify-center bg-accent-50 ${className ?? ''}`}
       >
         <img
           src={imageUrl}

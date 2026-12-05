@@ -54,4 +54,17 @@ describe('ListingThumbnail', () => {
       screen.queryByRole('img', { name: 'Mini Fridge' })
     ).not.toBeInTheDocument()
   })
+
+  it('clips the photo so a tall picture cannot stretch the 4:3 frame', () => {
+    render(
+      <ListingThumbnail
+        category="FURNITURE"
+        imageUrl="https://example.com/tall.jpg"
+        itemName="Tall photo"
+      />
+    )
+    expect(
+      screen.getByRole('img', { name: 'Tall photo' }).parentElement
+    ).toHaveClass('aspect-[4/3]', 'overflow-hidden')
+  })
 })
