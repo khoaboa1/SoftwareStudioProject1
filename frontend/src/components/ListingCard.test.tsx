@@ -298,4 +298,9 @@ describe('ListingCard', () => {
     )
     expect(screen.getByText(/Jane Doe/)).not.toHaveClass('text-zinc-400')
   })
+
+  it('keeps its layers inside the card so page dropdowns stay above them', () => {
+    renderCard(vi.fn(), vi.fn())
+    expect(screen.getByRole('article')).toHaveClass('isolate')
+  })
 })

@@ -40,7 +40,7 @@ export function ListingCard({
     setConfirmingDelete(false)
   }
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-zinc-400 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-accent-300">
+    <article className="group relative isolate flex flex-col overflow-hidden rounded-2xl border border-zinc-400 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-accent-300">
       <ListingThumbnail
         category={listing.category}
         imageUrl={listing.imageUrl}
