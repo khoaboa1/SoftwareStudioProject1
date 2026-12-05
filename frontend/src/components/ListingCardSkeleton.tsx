@@ -10,7 +10,7 @@ export function ListingGridSkeleton({ count = 8 }: { count?: number }) {
             key={index}
             aria-hidden="true"
             data-testid="listing-card-skeleton"
-            className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm"
+            className="overflow-hidden rounded-2xl border border-zinc-400 bg-white shadow-sm"
           >
             <div className="aspect-[4/3] animate-pulse bg-zinc-200" />
             <div className="space-y-3 p-4">

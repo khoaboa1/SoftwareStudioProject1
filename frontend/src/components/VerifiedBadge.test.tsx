@@ -16,4 +16,9 @@ describe('VerifiedBadge', () => {
     expect(icon).not.toBeNull()
     expect(icon).toHaveAttribute('aria-hidden', 'true')
   })
+
+  it('writes the badge in semibold', () => {
+    render(<VerifiedBadge />)
+    expect(screen.getByText('Verified Student')).toHaveClass('font-semibold')
+  })
 })

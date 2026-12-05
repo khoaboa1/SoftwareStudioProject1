@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -89,6 +96,7 @@ function page(
 describe('FeedPage', () => {
   beforeEach(() => {
     window.scrollTo = vi.fn()
+    Element.prototype.scrollIntoView = vi.fn()
     vi.mocked(deleteListing).mockReset()
     vi.mocked(searchListings).mockReset()
   })
@@ -228,13 +236,15 @@ describe('FeedPage', () => {
         { timeout: 1000 }
       )
     ).toBeInTheDocument()
-    expect(searchListings).toHaveBeenCalledWith({
-      q: 'chair',
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-      page: 1,
-      limit: 24,
-    })
+    await waitFor(() =>
+      expect(searchListings).toHaveBeenCalledWith({
+        q: 'chair',
+        sortBy: 'createdAt',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 24,
+      })
+    )
   })
 
   it('keeps other query params when searching', async () => {
@@ -616,7 +626,15 @@ describe('FeedPage', () => {
     await screen.findByText('Lamp')
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: 'Delete' }))
+      .click(screen.getByRole('button', { name: 'Delete Lamp' }))
+    expect(deleteListing).not.toHaveBeenCalled()
+    await userEvent
+      .setup()
+      .click(
+        within(
+          screen.getByRole('group', { name: 'Delete this listing?' })
+        ).getByRole('button', { name: 'Delete' })
+      )
     await waitFor(() => expect(searchListings).toHaveBeenCalledTimes(2))
     expect(searchListings).toHaveBeenLastCalledWith({
       sortBy: 'createdAt',
@@ -626,13 +644,33 @@ describe('FeedPage', () => {
     })
   })
 
+  it('shows a delete failure on the card', async () => {
+    const user = userEvent.setup()
+    vi.mocked(searchListings).mockResolvedValue(page([listing(1, 'Lamp')]))
+    vi.mocked(deleteListing).mockRejectedValue(
+      new ApiError(409, 'Cannot delete listing')
+    )
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(screen.getByRole('button', { name: 'Delete Lamp' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      await within(screen.getByRole('article')).findByText(
+        'Cannot delete listing'
+      )
+    ).toBeInTheDocument()
+    expect(searchListings).toHaveBeenCalledTimes(1)
+  })
+
   it('editing a listing preloads its photos', async () => {
     vi.mocked(searchListings).mockResolvedValue(
       page([{ ...listing(1, 'Lamp'), imageUrls: ['https://a', 'https://b'] }])
     )
     renderFeed()
     await screen.findByText('Lamp')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Lamp' }))
     expect(
       screen.getAllByRole('button', { name: /Remove photo/ })
     ).toHaveLength(2)
@@ -645,7 +683,9 @@ describe('FeedPage', () => {
     vi.mocked(updateListing).mockResolvedValue(listing(1, 'Lamp'))
     renderFeed()
     await screen.findByText('Lamp')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Lamp' }))
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Move photo 2 left' }))
@@ -668,18 +708,20 @@ describe('FeedPage', () => {
     vi.mocked(uploadListingImage).mockRejectedValue(
       new ApiError(502, 'Upload failed')
     )
-    vi.stubGlobal('URL', {
-      ...URL,
-      createObjectURL: vi.fn(() => 'blob:failed'),
-      revokeObjectURL: vi.fn(),
-    })
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends URL {}, {
+        createObjectURL: vi.fn(() => 'blob:failed'),
+        revokeObjectURL: vi.fn(),
+      })
+    )
     const createListing = (await import('../services/listingService'))
       .createListing
     vi.mocked(createListing).mockResolvedValue(listing(1, 'Lamp'))
     renderFeed()
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: 'Post a listing' }))
+      .click(screen.getByRole('link', { name: 'Post a listing' }))
     await userEvent
       .setup()
       .type(screen.getByRole('textbox', { name: 'Item name' }), 'Lamp')
@@ -770,5 +812,109 @@ describe('FeedPage', () => {
 
       expect(screen.queryByRole('dialog')).toBeNull()
     })
+  })
+})
+
+describe('FeedPage listing form', () => {
+  beforeEach(() => {
+    window.scrollTo = vi.fn()
+    Element.prototype.scrollIntoView = vi.fn()
+    vi.mocked(searchListings).mockReset()
+    vi.mocked(searchListings).mockResolvedValue(page([listing(1, 'Lamp')]))
+  })
+  const postLink = () => screen.getByRole('link', { name: 'Post a listing' })
+  const createForm = () =>
+    screen.queryByRole('form', { name: 'Post a listing' })
+  const itemName = () => screen.getByRole('textbox', { name: 'Item name' })
+  const location = () => screen.getByTestId('location').textContent
+  it('has no Post a listing button in the page body', async () => {
+    renderFeed()
+    await screen.findByText('Lamp')
+    expect(
+      within(screen.getByRole('main')).queryByRole('button', {
+        name: /post a listing/i,
+      })
+    ).not.toBeInTheDocument()
+    expect(postLink()).toBeInTheDocument()
+  })
+  it('does not open the form without a request', async () => {
+    renderFeed()
+    await screen.findByText('Lamp')
+    expect(createForm()).not.toBeInTheDocument()
+  })
+  it('opens an empty form from the URL and removes the request', async () => {
+    renderFeed('/feed?q=lamp&compose=1')
+    await screen.findByText('Lamp')
+    expect(createForm()).toBeInTheDocument()
+    expect(itemName()).toHaveValue('')
+    await waitFor(() => expect(location()).toBe('/feed?q=lamp'))
+    expect(searchListings).toHaveBeenCalledTimes(1)
+  })
+  it('keeps filters and page when opened from the header', async () => {
+    renderFeed('/feed?category=decor&page=2')
+    vi.mocked(searchListings).mockResolvedValue(
+      page([listing(1, 'Lamp')], {
+        totalItems: 30,
+        currentPage: 2,
+        totalPages: 2,
+        pageSize: 24,
+      })
+    )
+    await userEvent.setup().click(postLink())
+    expect(createForm()).toBeInTheDocument()
+    await waitFor(() => expect(location()).toBe('/feed?category=decor&page=2'))
+  })
+  it('switches an open edit form to an empty create form', async () => {
+    const user = userEvent.setup()
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(screen.getByRole('button', { name: 'Edit Lamp' }))
+    expect(
+      screen.getByRole('form', { name: 'Edit listing' })
+    ).toBeInTheDocument()
+    expect(itemName()).toHaveValue('Lamp')
+    await user.click(postLink())
+    expect(createForm()).toBeInTheDocument()
+    expect(itemName()).toHaveValue('')
+    expect(
+      screen.getByRole('button', { name: 'Post listing' })
+    ).toBeInTheDocument()
+  })
+  it('opens again after Cancel', async () => {
+    const user = userEvent.setup()
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(postLink())
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(createForm()).not.toBeInTheDocument()
+    await user.click(postLink())
+    expect(createForm()).toBeInTheDocument()
+  })
+  it('keeps typed text when the create form is already open', async () => {
+    const user = userEvent.setup()
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(postLink())
+    await user.type(itemName(), 'Desk')
+    await user.click(postLink())
+    expect(itemName()).toHaveValue('Desk')
+    expect(itemName()).toHaveFocus()
+  })
+  it('scrolls to the edit form and focuses Item name', async () => {
+    renderFeed()
+    await screen.findByText('Lamp')
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Lamp' }))
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    expect(itemName()).toHaveFocus()
+  })
+  it('returns focus to the pencil on Cancel', async () => {
+    const user = userEvent.setup()
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(screen.getByRole('button', { name: 'Edit Lamp' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Edit Lamp' })).toHaveFocus()
   })
 })

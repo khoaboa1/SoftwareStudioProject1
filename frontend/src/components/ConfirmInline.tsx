@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from './ui/Button'
 import { FormAlert } from './ui/FormAlert'
 import { getErrorMessage } from '../lib/apiError'
@@ -8,14 +8,22 @@ export function ConfirmInline({
   confirmLabel,
   onConfirm,
   onCancel,
+  className = 'mt-4 border-l-2 border-accent-700 pl-4',
 }: {
   message: string
   confirmLabel: string
   onConfirm: () => Promise<void>
   onCancel: () => void
+  className?: string
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const messageId = useId()
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    cancelRef.current?.focus()
+  }, [])
 
   async function confirm() {
     if (loading) return
@@ -31,8 +39,19 @@ export function ConfirmInline({
   }
 
   return (
-    <div className="mt-4 border-l-2 border-accent-700 pl-4">
-      <p className="mb-3 text-sm text-zinc-800">{message}</p>
+    <div
+      role="group"
+      aria-labelledby={messageId}
+      className={className}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || loading) return
+        event.stopPropagation()
+        onCancel()
+      }}
+    >
+      <p id={messageId} className="mb-3 text-sm text-zinc-800">
+        {message}
+      </p>
       {error && <FormAlert kind="error">{error}</FormAlert>}
       <div className="flex flex-wrap gap-3">
         <Button
@@ -44,6 +63,7 @@ export function ConfirmInline({
           {confirmLabel}
         </Button>
         <button
+          ref={cancelRef}
           type="button"
           disabled={loading}
           onClick={onCancel}
