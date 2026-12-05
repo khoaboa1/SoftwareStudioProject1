@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -616,7 +623,15 @@ describe('FeedPage', () => {
     await screen.findByText('Lamp')
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: 'Delete' }))
+      .click(screen.getByRole('button', { name: 'Delete Lamp' }))
+    expect(deleteListing).not.toHaveBeenCalled()
+    await userEvent
+      .setup()
+      .click(
+        within(
+          screen.getByRole('group', { name: 'Delete this listing?' })
+        ).getByRole('button', { name: 'Delete' })
+      )
     await waitFor(() => expect(searchListings).toHaveBeenCalledTimes(2))
     expect(searchListings).toHaveBeenLastCalledWith({
       sortBy: 'createdAt',
@@ -626,13 +641,33 @@ describe('FeedPage', () => {
     })
   })
 
+  it('shows a delete failure on the card', async () => {
+    const user = userEvent.setup()
+    vi.mocked(searchListings).mockResolvedValue(page([listing(1, 'Lamp')]))
+    vi.mocked(deleteListing).mockRejectedValue(
+      new ApiError(409, 'Cannot delete listing')
+    )
+    renderFeed()
+    await screen.findByText('Lamp')
+    await user.click(screen.getByRole('button', { name: 'Delete Lamp' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      await within(screen.getByRole('article')).findByText(
+        'Cannot delete listing'
+      )
+    ).toBeInTheDocument()
+    expect(searchListings).toHaveBeenCalledTimes(1)
+  })
+
   it('editing a listing preloads its photos', async () => {
     vi.mocked(searchListings).mockResolvedValue(
       page([{ ...listing(1, 'Lamp'), imageUrls: ['https://a', 'https://b'] }])
     )
     renderFeed()
     await screen.findByText('Lamp')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Lamp' }))
     expect(
       screen.getAllByRole('button', { name: /Remove photo/ })
     ).toHaveLength(2)
@@ -645,7 +680,9 @@ describe('FeedPage', () => {
     vi.mocked(updateListing).mockResolvedValue(listing(1, 'Lamp'))
     renderFeed()
     await screen.findByText('Lamp')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Lamp' }))
     await userEvent
       .setup()
       .click(screen.getByRole('button', { name: 'Move photo 2 left' }))

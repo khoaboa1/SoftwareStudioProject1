@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { ListingCard } from './ListingCard'
+import { ApiError } from '../services/httpClient'
 import type { Listing } from '../services/listingService'
 
 const listing: Listing = {
@@ -24,7 +25,7 @@ function LocationProbe() {
 
 function renderCard(
   onEdit?: () => void,
-  onDelete?: () => void,
+  onDelete?: () => Promise<void>,
   overrides: Partial<Listing> = {},
   onMessage?: () => void
 ) {
@@ -70,37 +71,127 @@ describe('ListingCard', () => {
     )
   })
 
-  it('does not render edit or delete buttons when the handlers are not provided', () => {
+  it('renders no owner controls or dim layer without handlers', () => {
     renderCard()
+    expect(
+      within(screen.getByRole('article')).queryAllByRole('button')
+    ).toHaveLength(0)
+    expect(screen.queryByTestId('listing-card-dim')).not.toBeInTheDocument()
+  })
 
+  it('shows pencil and trash buttons named after the listing on own cards', () => {
+    renderCard(vi.fn(), vi.fn())
     expect(
-      screen.queryByRole('button', { name: 'Delete' })
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'Edit Desk Lamp' })
+    ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Edit' })
+      screen.getByRole('button', { name: 'Delete Desk Lamp' })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('listing-card-dim')).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    )
+    expect(screen.getByTestId('listing-card-dim')).toHaveClass(
+      'pointer-events-none',
+      'group-hover:bg-zinc-950/40'
+    )
+  })
+
+  it('hides the icons only where hover can bring them back', () => {
+    renderCard(vi.fn(), vi.fn())
+    const actions = screen.getByTestId('listing-card-actions')
+    expect(actions).toHaveClass(
+      '[@media(hover:hover)]:opacity-0',
+      'group-hover:opacity-100',
+      'group-has-focus-visible:opacity-100'
+    )
+    expect(actions).not.toHaveClass('opacity-0')
+  })
+
+  it('shows a tooltip when hovering an icon', async () => {
+    const user = userEvent.setup()
+    renderCard(vi.fn(), vi.fn())
+    await user.hover(screen.getByRole('button', { name: 'Edit Desk Lamp' }))
+    expect(screen.getByText('Edit')).toBeInTheDocument()
+    await user.hover(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
+    expect(screen.getByText('Delete')).toBeInTheDocument()
+    expect(screen.queryByText('Edit')).not.toBeInTheDocument()
+  })
+
+  it('calls onEdit without navigating', async () => {
+    const handleEdit = vi.fn()
+    renderCard(handleEdit)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Edit Desk Lamp' }))
+    expect(handleEdit).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('location')).toHaveTextContent('/feed')
+  })
+
+  it('asks for confirmation before deleting', async () => {
+    const handleDelete = vi.fn().mockResolvedValue(undefined)
+    renderCard(undefined, handleDelete)
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
+    expect(handleDelete).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('group', { name: 'Delete this listing?' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(
+      screen.queryByRole('button', { name: 'Delete Desk Lamp' })
     ).not.toBeInTheDocument()
   })
 
-  it('calls onDelete without navigating', async () => {
+  it('deletes after confirming, without navigating', async () => {
     const user = userEvent.setup()
-    const handleDelete = vi.fn()
-
+    const handleDelete = vi.fn().mockResolvedValue(undefined)
     renderCard(undefined, handleDelete)
+    await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
-
     expect(handleDelete).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('location')).toHaveTextContent('/feed')
   })
 
-  it('calls onEdit without navigating', async () => {
+  it('keeps the listing on Cancel and returns focus to the trash button', async () => {
     const user = userEvent.setup()
-    const handleEdit = vi.fn()
+    const handleDelete = vi.fn().mockResolvedValue(undefined)
+    renderCard(undefined, handleDelete)
+    await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(handleDelete).not.toHaveBeenCalled()
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Delete Desk Lamp' })
+    ).toHaveFocus()
+  })
 
-    renderCard(handleEdit)
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+  it('closes the confirmation on Escape', async () => {
+    const user = userEvent.setup()
+    const handleDelete = vi.fn().mockResolvedValue(undefined)
+    renderCard(undefined, handleDelete)
+    await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
+    await user.keyboard('{Escape}')
+    expect(handleDelete).not.toHaveBeenCalled()
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Delete Desk Lamp' })
+    ).toHaveFocus()
+  })
 
-    expect(handleEdit).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('location')).toHaveTextContent('/feed')
+  it('shows a delete error inside the card', async () => {
+    const user = userEvent.setup()
+    const handleDelete = vi
+      .fn()
+      .mockRejectedValue(new ApiError(500, 'Server down'))
+    renderCard(undefined, handleDelete)
+    await user.click(screen.getByRole('button', { name: 'Delete Desk Lamp' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(
+      await within(screen.getByRole('article')).findByText('Server down')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('group')).toBeInTheDocument()
   })
 
   it('shows a Message button when onMessage is given and calls it without navigating', async () => {

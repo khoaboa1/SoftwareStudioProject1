@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
 import { Button } from '../components/ui/Button'
-import { FormAlert } from '../components/ui/FormAlert'
 import { ListingCard } from '../components/ListingCard'
 import { MessageSellerModal } from '../components/MessageSellerModal'
 import { ListingGrid } from '../components/ListingGrid'
@@ -65,7 +64,6 @@ export function FeedPage() {
   )
   const [clearVersion, setClearVersion] = useState(0)
   const [categoryOptions, setCategoryOptions] = useState<Category[]>([])
-  const [actionError, setActionError] = useState<string | null>(null)
   const [messageListing, setMessageListing] = useState<Listing | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingListingId, setEditingListingId] = useState<number | null>(null)
@@ -220,12 +218,9 @@ export function FeedPage() {
     }
   }
 
-  function handleDelete(id: number) {
-    deleteListing(id)
-      .then(() => reload())
-      .catch((error: unknown) => {
-        setActionError(getErrorMessage(error, 'Could not delete the listing.'))
-      })
+  async function handleDelete(id: number) {
+    await deleteListing(id)
+    reload()
   }
 
   return (
@@ -285,8 +280,6 @@ export function FeedPage() {
             onSubmit={handleFormSubmit}
           />
         )}
-
-        {actionError && <FormAlert kind="error">{actionError}</FormAlert>}
 
         {feedState.status === 'loading' && <ListingGridSkeleton />}
         {feedState.status === 'error' && <FeedError onRetry={reload} />}
