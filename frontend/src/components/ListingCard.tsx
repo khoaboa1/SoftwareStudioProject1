@@ -54,7 +54,7 @@ export function ListingCard({
       />
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-base font-bold text-zinc-950">
+          <h2 className="min-w-0 break-words text-base font-bold text-zinc-950">
             <Link
               to={`/listings/${listing.id}`}
               className="after:absolute after:inset-0"

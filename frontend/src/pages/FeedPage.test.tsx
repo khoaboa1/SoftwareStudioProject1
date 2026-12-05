@@ -236,13 +236,15 @@ describe('FeedPage', () => {
         { timeout: 1000 }
       )
     ).toBeInTheDocument()
-    expect(searchListings).toHaveBeenCalledWith({
-      q: 'chair',
-      sortBy: 'createdAt',
-      sortOrder: 'desc',
-      page: 1,
-      limit: 24,
-    })
+    await waitFor(() =>
+      expect(searchListings).toHaveBeenCalledWith({
+        q: 'chair',
+        sortBy: 'createdAt',
+        sortOrder: 'desc',
+        page: 1,
+        limit: 24,
+      })
+    )
   })
 
   it('keeps other query params when searching', async () => {

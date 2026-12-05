@@ -303,4 +303,11 @@ describe('ListingCard', () => {
     renderCard(vi.fn(), vi.fn())
     expect(screen.getByRole('article')).toHaveClass('isolate')
   })
+
+  it('wraps a long word in the title so the price stays inside the card', () => {
+    renderCard(undefined, undefined, { itemName: 'Refrigerator/Freezer' })
+    expect(
+      screen.getByRole('heading', { name: 'Refrigerator/Freezer' })
+    ).toHaveClass('min-w-0', 'break-words')
+  })
 })
