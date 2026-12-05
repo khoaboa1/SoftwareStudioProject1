@@ -644,3 +644,43 @@ counters = _counters(package)
   - the package rows.
 
 ---
+
+## SSP1-161 — One way to close the listing form
+
+**Commit:** [`03da325`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/03da32596b232059f8193b874406a85f59abf87a)
+
+### Code smell
+
+**Duplicated Code.** In `frontend/src/pages/FeedPage.tsx` the form was torn down in two places: the Cancel branch of `toggleCreateForm` and the success path of `handleFormSubmit`. The two copies had drifted: the submit copy also reset every field, which is not needed because opening the create form resets them.
+
+### Mechanic
+
+**Extract Function**, as part of splitting `toggleCreateForm` into `openCreateForm` and `closeForm`. Cancel and a successful submit now share `closeForm`.
+
+### Before
+
+```tsx
+reload()
+setShowForm(false)
+setEditingListingId(null)
+const defaults = resetFormDefaults()
+setItemName(defaults.itemName)
+// ...four more field setters
+setPhotos([])
+setFormStatus('idle')
+```
+
+### After
+
+```tsx
+reload()
+closeForm()
+```
+
+**Changed with it (behavior, not a refactor):** closing the form returns focus to the button that opened it, and opening it scrolls to it and focuses Item name.
+
+### Verified
+
+- `npm test`, `tsc -b`, `vite build` and `oxlint` pass, including new tests for reopening after Cancel and returning focus.
+
+---
