@@ -180,4 +180,31 @@ describe('ListingCard', () => {
     expect(screen.queryByText('Sold')).not.toBeInTheDocument()
     expect(screen.queryByText('Pending')).not.toBeInTheDocument()
   })
+
+  it('draws a high-contrast outline and darker text', () => {
+    renderCard()
+    expect(screen.getByRole('article')).toHaveClass('border-zinc-400')
+    expect(screen.getByRole('article')).not.toHaveClass('border-zinc-200')
+    expect(screen.getByRole('heading', { name: 'Desk Lamp' })).toHaveClass(
+      'font-bold',
+      'text-zinc-950'
+    )
+    expect(screen.getByText('$10.00')).toHaveClass(
+      'font-bold',
+      'text-accent-800'
+    )
+    expect(screen.getByText('Furniture')).toHaveClass(
+      'font-semibold',
+      'text-accent-900'
+    )
+    expect(screen.getByText('Good')).toHaveClass(
+      'font-semibold',
+      'text-zinc-800'
+    )
+    expect(screen.getByText(/Jane Doe/)).toHaveClass(
+      'font-medium',
+      'text-zinc-600'
+    )
+    expect(screen.getByText(/Jane Doe/)).not.toHaveClass('text-zinc-400')
+  })
 })

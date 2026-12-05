@@ -15,4 +15,11 @@ describe('ListingGridSkeleton', () => {
 
     expect(screen.getAllByTestId('listing-card-skeleton')).toHaveLength(3)
   })
+
+  it('uses the same outline as listing cards', () => {
+    render(<ListingGridSkeleton count={2} />)
+    for (const card of screen.getAllByTestId('listing-card-skeleton')) {
+      expect(card).toHaveClass('border-zinc-400')
+    }
+  })
 })

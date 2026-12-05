@@ -135,13 +135,13 @@ export function ListingDetailPage() {
                 </span>
                 <ListingStatusBadge status={listingStatus} />
               </div>
-              <p className="mt-6 whitespace-pre-line text-sm text-zinc-700">
+              <p className="mt-6 whitespace-pre-line text-sm font-medium text-zinc-800">
                 {state.data.description}
               </p>
-              <p className="mt-6 text-sm text-zinc-500">
+              <p className="mt-6 text-sm font-medium text-zinc-700">
                 Sold by {state.data.sellerName}
               </p>
-              <p className="mt-1 text-sm text-zinc-500">
+              <p className="mt-1 text-sm font-medium text-zinc-700">
                 Posted{' '}
                 {new Date(state.data.createdAt).toLocaleDateString(undefined, {
                   month: 'long',

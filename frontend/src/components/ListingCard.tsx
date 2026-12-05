@@ -26,7 +26,7 @@ export function ListingCard({
   onMessage,
 }: ListingCardProps) {
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-accent-300">
+    <article className="relative flex flex-col overflow-hidden rounded-2xl border border-zinc-400 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-accent-300">
       <ListingThumbnail
         category={listing.category}
         imageUrl={listing.imageUrl}
@@ -34,7 +34,7 @@ export function ListingCard({
       />
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="text-base font-semibold text-zinc-900">
+          <h2 className="text-base font-bold text-zinc-950">
             <Link
               to={`/listings/${listing.id}`}
               className="after:absolute after:inset-0"
@@ -42,15 +42,15 @@ export function ListingCard({
               {listing.itemName}
             </Link>
           </h2>
-          <span className="shrink-0 text-base font-semibold text-accent-700">
+          <span className="shrink-0 text-base font-bold text-accent-800">
             ${listing.price.toFixed(2)}
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-medium text-accent-800">
+          <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-semibold text-accent-900">
             {CATEGORY_LABELS[listing.category]}
           </span>
-          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
+          <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-800">
             {CONDITION_LABELS[listing.condition]}
           </span>
           <ListingStatusBadge status={listing.status} />
@@ -60,7 +60,7 @@ export function ListingCard({
             data-testid="listing-seller"
             className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
           >
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs font-medium text-zinc-600">
               {listing.sellerName} · {formatPostedDate(listing.createdAt)}
             </p>
             {listing.sellerVerified === true && <VerifiedBadge />}

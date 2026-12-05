@@ -76,6 +76,23 @@ describe('ListingDetailPage', () => {
     vi.mocked(updateListingStatus).mockReset()
   })
 
+  it('shows the description and seller details in darker text', async () => {
+    vi.mocked(getListing).mockResolvedValue(listing)
+    renderPage()
+    expect(await screen.findByText('Works great')).toHaveClass(
+      'font-medium',
+      'text-zinc-800'
+    )
+    expect(screen.getByText('Sold by Jane Doe')).toHaveClass(
+      'font-medium',
+      'text-zinc-700'
+    )
+    expect(screen.getByText(/^Posted /)).toHaveClass(
+      'font-medium',
+      'text-zinc-700'
+    )
+  })
+
   it('shows Report listing to another student but hides admin delete', async () => {
     vi.mocked(getListing).mockResolvedValue(listing)
     renderPage()

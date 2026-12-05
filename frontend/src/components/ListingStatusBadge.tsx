@@ -8,14 +8,14 @@ export function ListingStatusBadge({
 }) {
   if (status === 'PENDING') {
     return (
-      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">
+      <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
         Pending
       </span>
     )
   }
   if (status === 'SOLD') {
     return (
-      <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-medium text-white">
+      <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-white">
         Sold
       </span>
     )
