@@ -86,3 +86,11 @@ export function toSearchParams(filters: BrowseFilters): SearchListingsParams {
     limit: PAGE_SIZE,
   }
 }
+
+/** One-time request, carried in the URL, to open the new-listing form on the marketplace. */
+export const COMPOSE_PARAM = 'compose'
+export function composeListingHref(pathname: string, search: string): string {
+  const params = new URLSearchParams(pathname === '/feed' ? search : '')
+  params.set(COMPOSE_PARAM, '1')
+  return `/feed?${params}`
+}
