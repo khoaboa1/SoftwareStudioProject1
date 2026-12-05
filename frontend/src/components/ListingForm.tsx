@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react'
+import { useId, type FormEvent } from 'react'
 import { Button } from './ui/Button'
 import { FormAlert } from './ui/FormAlert'
 import { SelectField } from './ui/SelectField'
@@ -25,6 +25,8 @@ type ListingFormProps = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   photos: ListingPhoto[]
   onPhotosChange: (update: (prev: ListingPhoto[]) => ListingPhoto[]) => void
+  heading?: string
+  onCancel?: () => void
 }
 
 export function ListingForm({
@@ -45,12 +47,21 @@ export function ListingForm({
   onSubmit,
   photos,
   onPhotosChange,
+  heading,
+  onCancel,
 }: ListingFormProps) {
+  const headingId = useId()
   return (
     <form
+      aria-labelledby={heading ? headingId : undefined}
       onSubmit={onSubmit}
       className="mb-8 flex flex-col gap-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
     >
+      {heading && (
+        <h2 id={headingId} className="text-lg font-semibold text-zinc-900">
+          {heading}
+        </h2>
+      )}
       {status === 'error' && error && (
         <FormAlert kind="error">{error}</FormAlert>
       )}
@@ -108,13 +119,25 @@ export function ListingForm({
 
       <ListingPhotoPicker photos={photos} onPhotosChange={onPhotosChange} />
 
-      <Button
-        type="submit"
-        loading={status === 'submitting'}
-        disabled={photos.some((photo) => photo.status === 'uploading')}
-      >
-        {submitLabel}
-      </Button>
+      <div className="flex gap-3">
+        <Button
+          type="submit"
+          loading={status === 'submitting'}
+          disabled={photos.some((photo) => photo.status === 'uploading')}
+        >
+          {submitLabel}
+        </Button>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={status === 'submitting'}
+            className="shrink-0 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-[15px] font-medium text-zinc-700 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   )
 }
