@@ -8,18 +8,21 @@ import { ListingStatusBadge } from './ListingStatusBadge'
 import { ListingThumbnail } from './ListingThumbnail'
 import { IconButton } from './ui/IconButton'
 import { VerifiedBadge } from './VerifiedBadge'
+
 function formatPostedDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
   })
 }
+
 type ListingCardProps = {
   listing: Listing
   onEdit?: () => void
   onDelete?: () => Promise<void>
   onMessage?: () => void
 }
+
 export function ListingCard({
   listing,
   onEdit,
@@ -30,15 +33,18 @@ export function ListingCard({
   const deleteButtonRef = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
   const isOwner = Boolean(onEdit || onDelete)
+
   useEffect(() => {
     if (confirmingDelete || !restoreFocus.current) return
     restoreFocus.current = false
     deleteButtonRef.current?.focus()
   }, [confirmingDelete])
+
   function cancelDelete() {
     restoreFocus.current = true
     setConfirmingDelete(false)
   }
+
   return (
     <article className="group relative isolate flex flex-col overflow-hidden rounded-2xl border border-zinc-400 bg-white shadow-sm transition hover:shadow-md focus-within:ring-2 focus-within:ring-accent-300">
       <ListingThumbnail

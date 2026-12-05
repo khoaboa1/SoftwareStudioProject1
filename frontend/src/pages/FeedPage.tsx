@@ -128,6 +128,7 @@ export function FeedPage() {
     returnFocusRef.current =
       active instanceof HTMLElement && active !== document.body ? active : null
   }
+
   function openCreateForm() {
     rememberFocus()
     // An open create form keeps what has been typed.
@@ -146,6 +147,7 @@ export function FeedPage() {
     }
     setFormFocusRequest((request) => request + 1)
   }
+
   function closeForm() {
     setShowForm(false)
     setEditingListingId(null)
@@ -180,6 +182,7 @@ export function FeedPage() {
     setShowForm(true)
     setFormFocusRequest((request) => request + 1)
   }
+
   const composeRequested = searchParams.has(COMPOSE_PARAM)
   useEffect(() => {
     if (!composeRequested) return
@@ -195,6 +198,7 @@ export function FeedPage() {
     // Runs once per request; the handlers read the latest render.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [composeRequested])
+
   useEffect(() => {
     if (formFocusRequest === 0) return
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from './ui/Button'
 import { FormAlert } from './ui/FormAlert'
 import { getErrorMessage } from '../lib/apiError'
+
 export function ConfirmInline({
   message,
   confirmLabel,
@@ -19,9 +20,11 @@ export function ConfirmInline({
   const [error, setError] = useState<string | null>(null)
   const messageId = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
+
   useEffect(() => {
     cancelRef.current?.focus()
   }, [])
+
   async function confirm() {
     if (loading) return
     setLoading(true)
@@ -34,6 +37,7 @@ export function ConfirmInline({
       setLoading(false)
     }
   }
+
   return (
     <div
       role="group"

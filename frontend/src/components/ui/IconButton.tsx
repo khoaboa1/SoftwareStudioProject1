@@ -5,6 +5,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+
 type IconButtonProps = Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
   'children' | 'aria-label'
@@ -14,6 +15,7 @@ type IconButtonProps = Omit<
   icon: ReactNode
   ref?: Ref<HTMLButtonElement>
 }
+
 /** Round icon-only button with a tooltip that Escape can dismiss. */
 export function IconButton({
   label,
@@ -27,6 +29,7 @@ export function IconButton({
   ...buttonProps
 }: IconButtonProps) {
   const [open, setOpen] = useState(false)
+
   useEffect(() => {
     if (!open) return
     function onKeyDown(event: KeyboardEvent) {
@@ -35,6 +38,7 @@ export function IconButton({
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [open])
+
   return (
     <span
       className="relative inline-flex"
