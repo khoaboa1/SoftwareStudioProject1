@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.Handoff.backend.model.Category;
@@ -14,6 +15,7 @@ import com.Handoff.backend.model.Listing;
 import com.Handoff.backend.model.ListingStatus;
 import com.Handoff.backend.model.Message;
 import com.Handoff.backend.model.Student;
+import com.Handoff.backend.repository.ConversationRepository;
 import com.Handoff.backend.repository.MessageRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -29,22 +31,27 @@ class MessageServiceTest {
     private ConversationService conversationService;
     @Mock
     private MessageRepository messageRepository;
+    @Mock
+    private ConversationRepository conversationRepository;
+    @Mock
+    private MessageNotificationHub notificationHub;
     private Student buyer;
+    private Student seller;
     private Conversation conversation;
 
     @BeforeEach
     void setUp() {
         buyer = new Student("Buyer", "buyer@tulane.edu", "hash", null, null);
-        buyer.setId(1L);
-        Student seller = new Student("Seller", "seller@tulane.edu", "hash", null, null);
-        seller.setId(2L);
+        buyer.setId(2L);
+        seller = new Student("Seller", "seller@tulane.edu", "hash", null, null);
+        seller.setId(1L);
         Listing listing = new Listing("Lamp", "Works", BigDecimal.TEN, Condition.GOOD, Category.FURNITURE, seller);
         conversation = new Conversation(listing, buyer);
         conversation.setId(5L);
     }
 
     private MessageService service() {
-        return new MessageService(conversationService, messageRepository);
+        return new MessageService(conversationService, messageRepository, conversationRepository, notificationHub);
     }
 
     private void participant() {
@@ -179,5 +186,80 @@ class MessageServiceTest {
 
         assertThat(service().history(5L, buyer, null)).isEqualTo(messages);
         verify(conversationService).getForParticipant(5L, buyer);
+    }
+
+    @Test
+    void send_notifiesHubWithSavedMessage() {
+        participant();
+        Message saved = new Message(conversation, buyer, "hi");
+        saved.setId(99L);
+        when(messageRepository.save(any(Message.class))).thenReturn(saved);
+
+        Message result = service().send(5L, buyer, "hi");
+
+        assertThat(result).isSameAs(saved);
+        verify(notificationHub).messageSent(saved);
+    }
+
+    @Test
+    void send_invalidContent_doesNotNotify() {
+        participant();
+
+        assertThatThrownBy(() -> service().send(5L, buyer, "   ")).isInstanceOf(InvalidMessageException.class);
+        verifyNoInteractions(notificationHub);
+    }
+
+    @Test
+    void send_nonParticipant_doesNotNotify() {
+        when(conversationService.getForParticipant(5L, buyer)).thenThrow(new ConversationAccessDeniedException());
+
+        assertThatThrownBy(() -> service().send(5L, buyer, "hi")).isInstanceOf(ConversationAccessDeniedException.class);
+        verifyNoInteractions(notificationHub);
+    }
+
+    @Test
+    void unreadCount_returnsRepositoryCount() {
+        when(messageRepository.countUnreadFor(2L)).thenReturn(4L);
+
+        assertThat(service().unreadCount(buyer)).isEqualTo(4L);
+    }
+
+    @Test
+    void markRead_asBuyer_advancesBuyerMarkerToNewestMessage() {
+        participant();
+        when(messageRepository.findLatestIdInConversation(conversation.getId())).thenReturn(42L);
+
+        service().markRead(5L, buyer);
+
+        verify(conversationRepository).advanceBuyerReadMarker(conversation.getId(), 42L);
+        verify(conversationRepository, never()).save(any());
+    }
+
+    @Test
+    void markRead_asSeller_advancesSellerMarker() {
+        when(conversationService.getForParticipant(5L, seller)).thenReturn(conversation);
+        when(messageRepository.findLatestIdInConversation(conversation.getId())).thenReturn(42L);
+
+        service().markRead(5L, seller);
+
+        verify(conversationRepository).advanceSellerReadMarker(conversation.getId(), 42L);
+    }
+
+    @Test
+    void markRead_emptyConversation_updatesNothing() {
+        participant();
+        when(messageRepository.findLatestIdInConversation(conversation.getId())).thenReturn(null);
+
+        service().markRead(5L, buyer);
+
+        verifyNoInteractions(conversationRepository);
+    }
+
+    @Test
+    void markRead_nonParticipant_propagatesAccessDenied() {
+        when(conversationService.getForParticipant(5L, buyer)).thenThrow(new ConversationAccessDeniedException());
+
+        assertThatThrownBy(() -> service().markRead(5L, buyer)).isInstanceOf(ConversationAccessDeniedException.class);
+        verify(conversationRepository, never()).save(any());
     }
 }

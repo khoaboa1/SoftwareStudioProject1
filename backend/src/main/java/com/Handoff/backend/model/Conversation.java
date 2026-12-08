@@ -33,6 +33,12 @@ public class Conversation {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "buyer_last_read_message_id")
+    private Long buyerLastReadMessageId;
+
+    @Column(name = "seller_last_read_message_id")
+    private Long sellerLastReadMessageId;
+
     protected Conversation() {
     }
 
@@ -60,5 +66,13 @@ public class Conversation {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Long getBuyerLastReadMessageId() {
+        return buyerLastReadMessageId;
+    }
+
+    public Long getSellerLastReadMessageId() {
+        return sellerLastReadMessageId;
     }
 }
