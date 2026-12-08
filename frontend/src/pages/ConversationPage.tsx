@@ -7,10 +7,12 @@ import { MessageBubble } from '../components/MessageBubble'
 import { MessageComposer } from '../components/MessageComposer'
 import { useAuth } from '../lib/auth-context'
 import { getErrorMessage, hasApiStatus } from '../lib/apiError'
+import { useMessageNotifications } from '../lib/messageNotifications'
 import { useAsyncResource } from '../lib/useAsyncResource'
 import {
   getConversation,
   getMessages,
+  markConversationRead,
   sendMessage,
   type Message,
 } from '../services/conversationService'
@@ -75,11 +77,14 @@ function ConversationChat({ id }: { id: string | undefined }) {
   const conversationId = Number(id)
   const validId = Number.isInteger(conversationId) && conversationId > 0
   const { student } = useAuth()
+  const { refreshUnread, setActiveConversation, subscribe } =
+    useMessageNotifications()
   const navigate = useNavigate()
   const currentStudentId = student?.id ?? 0
 
   const listRef = useRef<HTMLUListElement>(null)
   const cursorRef = useRef<number | undefined>(undefined)
+  const knownIdsRef = useRef(new Set<number>())
   /* False while the reader is scrolled up in older messages. */
   const followRef = useRef(true)
 
@@ -114,6 +119,36 @@ function ConversationChat({ id }: { id: string | undefined }) {
     cursorRef.current = lastRealId(messages)
   }, [messages])
 
+  useEffect(() => {
+    setActiveConversation(conversationId)
+    return () => setActiveConversation(null)
+  }, [conversationId, setActiveConversation])
+
+  const markRead = useCallback(() => {
+    if (document.visibilityState !== 'visible') return
+    markConversationRead(conversationId)
+      .then(refreshUnread)
+      .catch(() => {})
+  }, [conversationId, refreshUnread])
+
+  const fetchNewer = useCallback(() => {
+    getMessages(conversationId, cursorRef.current)
+      .then((data) => {
+        setMessagesError(null)
+        const hasFresh = data.some((m) => !knownIdsRef.current.has(m.id))
+        for (const m of data) knownIdsRef.current.add(m.id)
+        setMessages((prev) => {
+          const known = new Set(prev.map((m) => m.id))
+          const fresh = data.filter((m) => !known.has(m.id))
+          return fresh.length > 0 ? [...prev, ...fresh] : prev
+        })
+        if (hasFresh) markRead()
+      })
+      .catch((error: unknown) => {
+        if (hasApiStatus(error, 401)) navigate('/login')
+      })
+  }, [conversationId, markRead, navigate])
+
   /* Initial history — only once the conversation itself has loaded. */
   useEffect(() => {
     if (!ready) return
@@ -121,6 +156,7 @@ function ConversationChat({ id }: { id: string | undefined }) {
     getMessages(conversationId)
       .then((data) => {
         if (cancelled) return
+        for (const m of data) knownIdsRef.current.add(m.id)
         setMessages(data)
         setMessagesLoaded(true)
       })
@@ -143,21 +179,27 @@ function ConversationChat({ id }: { id: string | undefined }) {
     if (!ready || !messagesLoaded) return
     const timer = setInterval(() => {
       if (document.visibilityState === 'hidden') return
-      getMessages(conversationId, cursorRef.current)
-        .then((data) => {
-          setMessagesError(null)
-          setMessages((prev) => {
-            const known = new Set(prev.map((m) => m.id))
-            const fresh = data.filter((m) => !known.has(m.id))
-            return fresh.length > 0 ? [...prev, ...fresh] : prev
-          })
-        })
-        .catch((error: unknown) => {
-          if (hasApiStatus(error, 401)) navigate('/login')
-        })
+      fetchNewer()
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [conversationId, ready, messagesLoaded, navigate])
+  }, [ready, messagesLoaded, fetchNewer])
+
+  /* Mark read once loaded, fetch immediately on live events for this chat, and mark read when returning to the tab. */
+  useEffect(() => {
+    if (!ready || !messagesLoaded) return
+    markRead()
+    const unsubscribe = subscribe((n) => {
+      if (n.conversationId === conversationId) fetchNewer()
+    })
+    function onVisibilityChange() {
+      if (document.visibilityState === 'visible') markRead()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      unsubscribe()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [conversationId, ready, messagesLoaded, markRead, subscribe, fetchNewer])
 
   /* Keep the newest message in view. */
   useEffect(() => {
@@ -171,6 +213,7 @@ function ConversationChat({ id }: { id: string | undefined }) {
       setSendingCount((count) => count + 1)
       sendMessage(conversationId, content)
         .then((saved) => {
+          knownIdsRef.current.add(saved.id)
           // Replace the placeholder in place (keeps order) and drop any polled copy of the same message.
           setMessages((prev) =>
             prev

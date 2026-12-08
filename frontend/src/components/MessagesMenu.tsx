@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChatCircleDots } from '@phosphor-icons/react'
 import { ConversationRow } from './ConversationRow'
+import { CountBadge } from './ui/CountBadge'
 import { getErrorMessage } from '../lib/apiError'
 import { useAuth } from '../lib/auth-context'
+import { useMessageNotifications } from '../lib/messageNotifications'
 import { useAsyncResource } from '../lib/useAsyncResource'
 import {
   getConversations,
@@ -16,6 +18,8 @@ const PREVIEW_COUNT = 3
 /** Header button that opens a dropdown: "All messages" plus the latest 3 conversations. */
 export function MessagesMenu() {
   const { student } = useAuth()
+  const { unreadCount, notificationPermission, enableBrowserNotifications } =
+    useMessageNotifications()
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const { state, reload } = useAsyncResource(() => getConversations(), [], {
@@ -56,6 +60,7 @@ export function MessagesMenu() {
       >
         <ChatCircleDots aria-hidden="true" className="h-5 w-5" />
         <span className="sr-only sm:not-sr-only">Message</span>
+        <CountBadge count={unreadCount} noun="unread messages" />
       </button>
 
       {open && (
@@ -71,6 +76,16 @@ export function MessagesMenu() {
           >
             All messages
           </Link>
+
+          {notificationPermission === 'default' && (
+            <button
+              type="button"
+              onClick={enableBrowserNotifications}
+              className="block w-full rounded-xl px-3 py-2 text-left text-sm text-zinc-600 hover:bg-zinc-50"
+            >
+              Turn on message alerts
+            </button>
+          )}
 
           {state.status === 'loading' && (
             <p role="status" className="px-3 py-2 text-sm text-zinc-500">

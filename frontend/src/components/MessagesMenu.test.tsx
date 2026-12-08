@@ -3,10 +3,25 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MessagesMenu } from './MessagesMenu'
+import type { NotificationPermissionState } from '../lib/messageNotifications'
 import {
   getConversations,
   type Conversation,
 } from '../services/conversationService'
+
+const notifications: {
+  unreadCount: number
+  notificationPermission: NotificationPermissionState
+  enableBrowserNotifications: ReturnType<typeof vi.fn>
+} = {
+  unreadCount: 0,
+  notificationPermission: 'granted',
+  enableBrowserNotifications: vi.fn(),
+}
+
+vi.mock('../lib/messageNotifications', () => ({
+  useMessageNotifications: () => notifications,
+}))
 
 vi.mock('../lib/auth-context', () => ({
   useAuth: () => ({
@@ -48,6 +63,9 @@ function renderMenu() {
 describe('MessagesMenu', () => {
   beforeEach(() => {
     vi.mocked(getConversations).mockReset()
+    notifications.unreadCount = 0
+    notifications.notificationPermission = 'granted'
+    notifications.enableBrowserNotifications.mockReset()
   })
 
   it('does not fetch or show the box until the button is pressed', () => {
@@ -189,5 +207,75 @@ describe('MessagesMenu', () => {
     renderMenu()
     expect(screen.getByRole('button', { name: 'Message' })).toBeInTheDocument()
     expect(screen.getByText('Message')).toHaveClass('sr-only', 'sm:not-sr-only')
+  })
+
+  it('shows the unread count on the right of the Message label', () => {
+    notifications.unreadCount = 3
+    renderMenu()
+    const button = screen.getByRole('button', { name: /Message/ })
+    const label = screen.getByText('Message')
+    const badge = screen.getByText('3')
+
+    expect(button).toHaveAccessibleName('Message, 3 unread messages')
+    expect(button).toContainElement(badge)
+    expect(
+      label.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('shows no number when nothing is unread', () => {
+    notifications.unreadCount = 0
+    renderMenu()
+    expect(
+      screen.getByRole('button', { name: /Message/ })
+    ).toHaveAccessibleName('Message')
+    expect(screen.queryByText('0')).toBeNull()
+  })
+
+  it('updates the badge when the count changes', () => {
+    notifications.unreadCount = 2
+    const { rerender } = renderMenu()
+    expect(screen.getByText('2')).toBeInTheDocument()
+
+    notifications.unreadCount = 0
+    rerender(
+      <MemoryRouter>
+        <MessagesMenu />
+      </MemoryRouter>
+    )
+    expect(screen.queryByText('2')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /Message/ })
+    ).toHaveAccessibleName('Message')
+  })
+
+  it('offers to turn on message alerts when the browser has not been asked', async () => {
+    vi.mocked(getConversations).mockResolvedValue([])
+    notifications.notificationPermission = 'default'
+    renderMenu()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: /message/i }))
+    await user.click(
+      screen.getByRole('button', { name: 'Turn on message alerts' })
+    )
+
+    expect(notifications.enableBrowserNotifications).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the alerts button once allowed, blocked or unsupported', async () => {
+    vi.mocked(getConversations).mockResolvedValue([])
+    const user = userEvent.setup()
+
+    for (const permission of ['granted', 'denied', 'unsupported'] as const) {
+      notifications.notificationPermission = permission
+      const view = renderMenu()
+      await user.click(screen.getByRole('button', { name: /message/i }))
+      await screen.findByText('No conversations yet')
+      expect(
+        screen.queryByRole('button', { name: 'Turn on message alerts' })
+      ).not.toBeInTheDocument()
+      view.unmount()
+    }
   })
 })

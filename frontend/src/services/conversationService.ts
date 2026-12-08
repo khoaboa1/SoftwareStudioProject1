@@ -71,6 +71,18 @@ export function sendMessage(id: number, content: string): Promise<Message> {
   })
 }
 
+/** How many messages from other people the current student has not read yet. */
+export function getUnreadCount(): Promise<number> {
+  return request<{ count: number }>('/api/conversations/unread-count').then(
+    (body) => body.count
+  )
+}
+
+/** Marks every message in the conversation as read for the current student. */
+export function markConversationRead(id: number): Promise<void> {
+  return request<void>(`/api/conversations/${id}/read`, { method: 'POST' })
+}
+
 /** Maps a backend Conversation to a frontend summary, resolving the other party. */
 export function toSummary(
   conversation: Conversation,
