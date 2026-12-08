@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MyListings } from './MyListings'
@@ -98,11 +98,9 @@ describe('MyListings', () => {
     renderMyListings()
     await screen.findByText('Desk Lamp')
     expect(
-      screen.queryByRole('button', { name: 'Edit' })
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Delete' })
-    ).not.toBeInTheDocument()
+      within(screen.getByRole('article')).queryAllByRole('button')
+    ).toHaveLength(0)
+    expect(screen.queryByTestId('listing-card-dim')).not.toBeInTheDocument()
   })
   it('shows the API error message when listings fail to load', async () => {
     vi.mocked(getListings).mockRejectedValue(
@@ -146,11 +144,9 @@ describe('MyListings', () => {
       await screen.findByRole('link', { name: 'Desk Lamp' })
     ).toHaveAttribute('href', '/listings/1')
     expect(
-      screen.queryByRole('button', { name: 'Edit' })
-    ).not.toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Delete' })
-    ).not.toBeInTheDocument()
+      within(screen.getByRole('article')).queryAllByRole('button')
+    ).toHaveLength(0)
+    expect(screen.queryByTestId('listing-card-dim')).not.toBeInTheDocument()
   })
   it('shows a plain empty state for another student', async () => {
     vi.mocked(getListings).mockResolvedValue([

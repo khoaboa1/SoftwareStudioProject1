@@ -106,4 +106,90 @@ class MessageRepositoryTest {
         assertThat(saved.getSender()).isEqualTo(buyer);
         assertThat(saved.getContent()).isEqualTo("hello");
     }
+
+    @Test
+    void countUnreadFor_countsOnlyOtherPartysMessages() {
+        Student seller = student("Seller", "msg-seller6@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer6@tulane.edu");
+        Conversation conversation = conversation("Lamp", seller, buyer);
+        messageRepository.saveAndFlush(new Message(conversation, buyer, "first"));
+        messageRepository.saveAndFlush(new Message(conversation, buyer, "second"));
+        messageRepository.saveAndFlush(new Message(conversation, seller, "reply"));
+
+        assertThat(messageRepository.countUnreadFor(seller.getId())).isEqualTo(2);
+        assertThat(messageRepository.countUnreadFor(buyer.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void countUnreadFor_ignoresMessagesUpToTheMarker() {
+        Student seller = student("Seller", "msg-seller7@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer7@tulane.edu");
+        Conversation conversation = conversation("Lamp", seller, buyer);
+        messageRepository.saveAndFlush(new Message(conversation, buyer, "first"));
+        Message second = messageRepository.saveAndFlush(new Message(conversation, buyer, "second"));
+        messageRepository.saveAndFlush(new Message(conversation, buyer, "third"));
+
+        conversationRepository.advanceSellerReadMarker(conversation.getId(), second.getId());
+
+        assertThat(messageRepository.countUnreadFor(seller.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void countUnreadFor_buyerMarkerIsSeparateFromSeller() {
+        Student seller = student("Seller", "msg-seller8@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer8@tulane.edu");
+        Conversation conversation = conversation("Lamp", seller, buyer);
+        messageRepository.saveAndFlush(new Message(conversation, seller, "first"));
+        Message last = messageRepository.saveAndFlush(new Message(conversation, seller, "second"));
+
+        conversationRepository.advanceBuyerReadMarker(conversation.getId(), last.getId());
+
+        assertThat(messageRepository.countUnreadFor(buyer.getId())).isZero();
+        assertThat(messageRepository.countUnreadFor(seller.getId())).isZero();
+    }
+
+    @Test
+    void countUnreadFor_excludesOtherStudentsConversations() {
+        Student seller = student("Seller", "msg-seller9@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer9@tulane.edu");
+        conversation("Lamp", seller, buyer);
+        Student otherSeller = student("Other Seller", "msg-other-seller9@tulane.edu");
+        Student otherBuyer = student("Other Buyer", "msg-other-buyer9@tulane.edu");
+        Conversation otherConversation = conversation("Desk", otherSeller, otherBuyer);
+        messageRepository.saveAndFlush(new Message(otherConversation, otherBuyer, "first"));
+        messageRepository.saveAndFlush(new Message(otherConversation, otherSeller, "second"));
+
+        assertThat(messageRepository.countUnreadFor(seller.getId())).isZero();
+    }
+
+    @Test
+    void countUnreadFor_noMessages_isZero() {
+        Student seller = student("Seller", "msg-seller10@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer10@tulane.edu");
+        conversation("Lamp", seller, buyer);
+
+        assertThat(messageRepository.countUnreadFor(seller.getId())).isZero();
+        assertThat(messageRepository.countUnreadFor(buyer.getId())).isZero();
+    }
+
+    @Test
+    void findLatestIdInConversation_returnsNewestId() {
+        Student seller = student("Seller", "msg-seller11@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer11@tulane.edu");
+        Conversation conversation = conversation("Lamp", seller, buyer);
+        messageRepository.saveAndFlush(new Message(conversation, buyer, "first"));
+        messageRepository.saveAndFlush(new Message(conversation, seller, "second"));
+        Message third = messageRepository.saveAndFlush(new Message(conversation, buyer, "third"));
+
+        assertThat(messageRepository.findLatestIdInConversation(conversation.getId())).isEqualTo(third.getId());
+    }
+
+    @Test
+    void findLatestIdInConversation_emptyConversation_isNull() {
+        Student seller = student("Seller", "msg-seller12@tulane.edu");
+        Student buyer = student("Buyer", "msg-buyer12@tulane.edu");
+        Conversation conversation = conversation("Lamp", seller, buyer);
+
+        assertThat(messageRepository.findLatestIdInConversation(conversation.getId())).isNull();
+    }
 }

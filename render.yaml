@@ -46,10 +46,21 @@ services:
     buildCommand: npm ci && npx tsc -b && npx vite build
     staticPublishPath: ./dist
     envVars:
-      # The API URL, e.g. https://handoff-api.onrender.com. Read at build time: redeploy after changing it.
+      # This site's own URL (e.g. https://handoff-t3ng.onrender.com), not the API's: the routes below forward /api and
+      # /auth to the API. Read at build time: redeploy after changing it.
       - key: VITE_API_URL
         sync: false
     routes:
+      # onrender.com is a public suffix, so the site and the API on their own hosts are different sites and the auth
+      # cookies would be third-party; Chrome Incognito and Safari drop them. Forwarding through the site's own host
+      # makes them first-party. Render applies rules in order, so these come before the index.html fallback.
+      # The destination is the API service's URL.
+      - type: rewrite
+        source: /api/*
+        destination: https://handoff-api-15ze.onrender.com/api/*
+      - type: rewrite
+        source: /auth/*
+        destination: https://handoff-api-15ze.onrender.com/auth/*
       # React Router handles page URLs, so a refresh on /listings/5 must still load index.html.
       - type: rewrite
         source: /*

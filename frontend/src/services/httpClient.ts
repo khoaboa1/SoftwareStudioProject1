@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 /** Auth actions whose 401 is the real answer, never a reason to refresh the session. */
 const NO_REFRESH_PATHS = new Set([
   '/auth/signup',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  composeListingHref,
   isBrowseActive,
   parseBrowseParams,
   toSearchParams,
@@ -123,5 +124,22 @@ describe('browseParams', () => {
 
   it('does not count the page as a browse filter', () => {
     expect(isBrowseActive(parse('page=4'))).toBe(false)
+  })
+})
+
+describe('composeListingHref', () => {
+  it('opens the form on the marketplace from another page', () => {
+    expect(composeListingHref('/profile', '?tab=x')).toBe('/feed?compose=1')
+  })
+  it('keeps the marketplace filters and page', () => {
+    expect(composeListingHref('/feed', '?q=lamp&category=decor&page=2')).toBe(
+      '/feed?q=lamp&category=decor&page=2&compose=1'
+    )
+  })
+  it('does not repeat the request', () => {
+    expect(composeListingHref('/feed', '?compose=1')).toBe('/feed?compose=1')
+  })
+  it('is ignored by the browse filters', () => {
+    expect(parse('q=lamp&compose=1')).toEqual(parse('q=lamp'))
   })
 })

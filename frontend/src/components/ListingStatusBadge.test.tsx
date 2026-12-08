@@ -20,4 +20,12 @@ describe('ListingStatusBadge', () => {
     render(<ListingStatusBadge status="SOLD" />)
     expect(screen.getByText('Sold')).toBeInTheDocument()
   })
+
+  it.each([
+    ['PENDING', 'Pending'],
+    ['SOLD', 'Sold'],
+  ] as const)('writes %s in semibold', (status, label) => {
+    render(<ListingStatusBadge status={status} />)
+    expect(screen.getByText(label)).toHaveClass('font-semibold')
+  })
 })

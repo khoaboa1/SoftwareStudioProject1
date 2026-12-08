@@ -71,8 +71,23 @@ export function sendMessage(id: number, content: string): Promise<Message> {
   })
 }
 
+/** How many messages from other people the current student has not read yet. */
+export function getUnreadCount(): Promise<number> {
+  return request<{ count: number }>('/api/conversations/unread-count').then(
+    (body) => body.count
+  )
+}
+
+/** Marks every message in the conversation as read for the current student. */
+export function markConversationRead(id: number): Promise<void> {
+  return request<void>(`/api/conversations/${id}/read`, { method: 'POST' })
+}
+
 /** Maps a backend Conversation to a frontend summary, resolving the other party. */
-export function toSummary(conversation: Conversation, currentStudentId: number): ConversationSummary {
+export function toSummary(
+  conversation: Conversation,
+  currentStudentId: number
+): ConversationSummary {
   const isBuyer = conversation.buyerId === currentStudentId
   return {
     id: conversation.id,
@@ -84,9 +99,13 @@ export function toSummary(conversation: Conversation, currentStudentId: number):
     sold: conversation.listingStatus === 'SOLD',
     lastMessage: conversation.lastMessage
       ? {
-          sender: conversation.lastMessage.senderId === currentStudentId
-            ? 'You'
-            : (isBuyer ? conversation.sellerName : conversation.buyerName).split(' ')[0],
+          sender:
+            conversation.lastMessage.senderId === currentStudentId
+              ? 'You'
+              : (isBuyer
+                  ? conversation.sellerName
+                  : conversation.buyerName
+                ).split(' ')[0],
           text: conversation.lastMessage.content,
         }
       : null,
@@ -99,5 +118,7 @@ function activityAt(conversation: Conversation): string {
 
 /** Most recent activity first (last message, else creation time), without mutating the input. */
 export function sortNewestFirst(conversations: Conversation[]): Conversation[] {
-  return [...conversations].sort((a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a)))
+  return [...conversations].sort(
+    (a, b) => Date.parse(activityAt(b)) - Date.parse(activityAt(a))
+  )
 }

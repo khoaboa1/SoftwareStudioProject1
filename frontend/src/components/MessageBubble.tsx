@@ -17,7 +17,13 @@ interface MessageBubbleProps {
  * - aria-busy while sending.
  * - "Not sent" text + Retry button when failed.
  */
-export function MessageBubble({ content, createdAt, mine, status = 'sent', onRetry }: MessageBubbleProps) {
+export function MessageBubble({
+  content,
+  createdAt,
+  mine,
+  status = 'sent',
+  onRetry,
+}: MessageBubbleProps) {
   return (
     <li
       data-mine={String(mine)}
@@ -25,10 +31,8 @@ export function MessageBubble({ content, createdAt, mine, status = 'sent', onRet
       className={`flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}
     >
       <div
-        className={`inline-block max-w-[80%] rounded-lg px-3 py-2 text-sm ${
-          mine
-            ? 'bg-accent-700 text-white'
-            : 'bg-zinc-200 text-zinc-900'
+        className={`inline-block max-w-[80%] wrap-anywhere rounded-lg px-3 py-2 text-sm ${
+          mine ? 'bg-accent-700 text-white' : 'bg-zinc-200 text-zinc-900'
         }`}
       >
         {content}
@@ -37,7 +41,10 @@ export function MessageBubble({ content, createdAt, mine, status = 'sent', onRet
         dateTime={createdAt}
         className={`text-[11px] text-zinc-500 mt-0.5 ${mine ? 'ml-auto' : ''}`}
       >
-        {new Date(createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+        {new Date(createdAt).toLocaleTimeString(undefined, {
+          hour: '2-digit',
+          minute: '2-digit',
+        })}
       </time>
       {status === 'failed' && onRetry && (
         <div className="flex items-center gap-2 mt-0.5">

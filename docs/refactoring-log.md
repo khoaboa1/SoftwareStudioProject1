@@ -644,3 +644,97 @@ counters = _counters(package)
   - the package rows.
 
 ---
+
+## SSP1-161 — One way to close the listing form
+
+**Commit:** [`03da325`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/03da32596b232059f8193b874406a85f59abf87a)
+
+### Code smell
+
+**Duplicated Code.** In `frontend/src/pages/FeedPage.tsx` the form was torn down in two places: the Cancel branch of `toggleCreateForm` and the success path of `handleFormSubmit`. The two copies had drifted: the submit copy also reset every field, which is not needed because opening the create form resets them.
+
+### Mechanic
+
+**Extract Function**, as part of splitting `toggleCreateForm` into `openCreateForm` and `closeForm`. Cancel and a successful submit now share `closeForm`.
+
+### Before
+
+```tsx
+reload()
+setShowForm(false)
+setEditingListingId(null)
+const defaults = resetFormDefaults()
+setItemName(defaults.itemName)
+// ...four more field setters
+setPhotos([])
+setFormStatus('idle')
+```
+
+### After
+
+```tsx
+reload()
+closeForm()
+```
+
+**Changed with it (behavior, not a refactor):** closing the form returns focus to the button that opened it, and opening it scrolls to it and focuses Item name.
+
+### Verified
+
+- `npm test`, `tsc -b`, `vite build` and `oxlint` pass, including new tests for reopening after Cancel and returning focus.
+
+---
+
+## SSP1-164 — One way to fetch newer chat messages
+
+**Commit:** [`67479d8`](https://github.com/khoaboa1/SoftwareStudioProject1/commit/67479d8766592bec500e35191b1a2a6a4a822f84)
+
+### Code smell
+
+**Long Function**, which was about to become **Duplicated Code**. In `frontend/src/pages/ConversationPage.tsx` the request for messages newer than the cursor was written inline inside the 5-second poll's `setInterval` callback. Message notifications need the same fetch to run as soon as a new-message event arrives for the open chat, so it would otherwise have been copied a second time.
+
+### Mechanic
+
+**Extract Function.** The poll body moved into a `fetchNewer` callback. The poll and the live-event subscription both call it, so new messages are merged, errors cleared and a 401 sent to `/login` in one place.
+
+### Before
+
+```tsx
+const timer = setInterval(() => {
+  if (document.visibilityState === 'hidden') return
+  getMessages(conversationId, cursorRef.current)
+    .then((data) => {
+      setMessagesError(null)
+      setMessages((prev) => {
+        const known = new Set(prev.map((m) => m.id))
+        const fresh = data.filter((m) => !known.has(m.id))
+        return fresh.length > 0 ? [...prev, ...fresh] : prev
+      })
+    })
+    .catch((error: unknown) => {
+      if (hasApiStatus(error, 401)) navigate('/login')
+    })
+}, POLL_MS)
+```
+
+### After
+
+```tsx
+const timer = setInterval(() => {
+  if (document.visibilityState === 'hidden') return
+  fetchNewer()
+}, POLL_MS)
+
+// and in the live-event subscription:
+const unsubscribe = subscribe((n) => {
+  if (n.conversationId === conversationId) fetchNewer()
+})
+```
+
+**Changed with it (behavior, not a refactor):** `fetchNewer` also marks the chat read when it finds a message it has not seen before.
+
+### Verified
+
+- `./mvnw verify`, `vitest run` (549 tests), `tsc -b` and `oxlint` pass, including new `ConversationPage` tests for the immediate fetch on a live event and for marking the chat read.
+
+---

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth-context'
+import { MessageNotificationsProvider } from './lib/messageNotifications'
 import { LoginPage } from './pages/LoginPage'
 import { SignupPage } from './pages/SignupPage'
 import { FeedPage } from './pages/FeedPage'
@@ -50,89 +51,85 @@ function RedirectIfAuthed({ children }: { children: ReactElement }) {
 function App() {
   return (
     <AuthProvider>
-      <Routes>
-        <Route path="/" element={<Navigate to="/feed" replace />} />
-        <Route
-          path="/login"
-          element={
-            <RedirectIfAuthed>
-              <LoginPage />
-            </RedirectIfAuthed>
-          }
-        />
-        <Route
-          path="/signup"
-          element={
-            <RedirectIfAuthed>
-              <SignupPage />
-            </RedirectIfAuthed>
-          }
-        />
-        <Route
-          path="/feed"
-          element={
-            <RequireAuth>
-              <FeedPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/listings/:id"
-          element={
-            <RequireAuth>
-              <ListingDetailPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <RequireAuth>
-              <ProfilePage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/students/:studentId"
-          element={
-            <RequireAuth>
-              <StudentProfilePage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/profile-setup"
-          element={
-            <RequireAuthNoProfile>
-              <ProfileSetupPage />
-            </RequireAuthNoProfile>
-          }
-        />
-        <Route
-          path="/inbox"
-          element={
-            <RequireAuth>
-              <InboxPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/conversations/:id"
-          element={
-            <RequireAuth>
-              <ConversationPage />
-            </RequireAuth>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <RequireAdmin>
-              <AdminPage />
-            </RequireAdmin>
-          }
-        />
-      </Routes>
+      <MessageNotificationsProvider>
+        <Routes>
+          <Route path="/" element={<Navigate to="/feed" replace />} />
+          <Route
+            path="/login"
+            element={
+              <RedirectIfAuthed>
+                <LoginPage />
+              </RedirectIfAuthed>
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              <RedirectIfAuthed>
+                <SignupPage />
+              </RedirectIfAuthed>
+            }
+          />
+          <Route
+            path="/feed"
+            element={
+              <RequireAuth>
+                <FeedPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/listings/:id"
+            element={
+              <RequireAuth>
+                <ListingDetailPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <RequireAuth>
+                <ProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/students/:studentId"
+            element={
+              <RequireAuth>
+                <StudentProfilePage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/profile-setup"
+            element={
+              <RequireAuthNoProfile>
+                <ProfileSetupPage />
+              </RequireAuthNoProfile>
+            }
+          />
+          <Route
+            element={
+              <RequireAuth>
+                <InboxPage />
+              </RequireAuth>
+            }
+          >
+            <Route path="/inbox" element={<></>} />
+            <Route path="/conversations/:id" element={<ConversationPage />} />
+          </Route>
+          <Route
+            path="/admin"
+            element={
+              <RequireAdmin>
+                <AdminPage />
+              </RequireAdmin>
+            }
+          />
+        </Routes>
+      </MessageNotificationsProvider>
     </AuthProvider>
   )
 }

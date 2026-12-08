@@ -37,13 +37,22 @@ export function ListingThumbnail({
   if (imageUrl && failedUrl !== imageUrl) {
     return (
       <div
-        className={`flex aspect-[4/3] items-center justify-center bg-accent-50 ${className ?? ''}`}
+        className={`relative aspect-[4/3] overflow-hidden bg-accent-50 ${className ?? ''}`}
       >
+        {/* Blurred copy that fills the space the whole photo leaves empty. */}
+        <img
+          src={imageUrl}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl"
+        />
+        {/* Absolute, so the image box is the frame and not the picture's own height. */}
         <img
           src={imageUrl}
           alt={itemName ?? `${CATEGORY_LABELS[category]} listing`}
           loading="lazy"
-          className="h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-contain"
           onError={() => setFailedUrl(imageUrl)}
         />
       </div>

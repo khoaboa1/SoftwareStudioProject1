@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppHeader } from '../components/AppHeader'
-import { Button } from '../components/ui/Button'
-import { FormAlert } from '../components/ui/FormAlert'
 import { ListingCard } from '../components/ListingCard'
 import { MessageSellerModal } from '../components/MessageSellerModal'
 import { ListingGrid } from '../components/ListingGrid'
@@ -14,7 +12,11 @@ import { Pagination } from '../components/Pagination'
 import { FeedError } from '../components/FeedError'
 import { SearchBar } from '../components/SearchBar'
 import { FilterBar } from '../components/FilterBar'
-import { parseBrowseParams, toSearchParams } from '../lib/browseParams'
+import {
+  COMPOSE_PARAM,
+  parseBrowseParams,
+  toSearchParams,
+} from '../lib/browseParams'
 import { useAuth } from '../lib/auth-context'
 import { getErrorMessage } from '../lib/apiError'
 import { useAsyncResource } from '../lib/useAsyncResource'
@@ -65,7 +67,6 @@ export function FeedPage() {
   )
   const [clearVersion, setClearVersion] = useState(0)
   const [categoryOptions, setCategoryOptions] = useState<Category[]>([])
-  const [actionError, setActionError] = useState<string | null>(null)
   const [messageListing, setMessageListing] = useState<Listing | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingListingId, setEditingListingId] = useState<number | null>(null)
@@ -80,6 +81,9 @@ export function FeedPage() {
     'idle'
   )
   const [formError, setFormError] = useState<string | null>(null)
+  const formRef = useRef<HTMLDivElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
+  const [formFocusRequest, setFormFocusRequest] = useState(0)
 
   useEffect(() => {
     getCategories()
@@ -119,30 +123,44 @@ export function FeedPage() {
     setSearchParams({}, { replace: true })
   }
 
-  function toggleCreateForm() {
-    if (showForm) {
-      setShowForm(false)
+  function rememberFocus() {
+    const active = document.activeElement
+    returnFocusRef.current =
+      active instanceof HTMLElement && active !== document.body ? active : null
+  }
+
+  function openCreateForm() {
+    rememberFocus()
+    // An open create form keeps what has been typed.
+    if (!showForm || editingListingId !== null) {
+      const defaults = resetFormDefaults()
       setEditingListingId(null)
+      setItemName(defaults.itemName)
+      setDescription(defaults.description)
+      setPrice(defaults.price)
+      setCondition(defaults.condition)
+      setCategory(defaults.category)
+      setPhotos([])
       setFormError(null)
       setFormStatus('idle')
-      setPhotos([])
-      return
+      setShowForm(true)
     }
+    setFormFocusRequest((request) => request + 1)
+  }
 
+  function closeForm() {
+    setShowForm(false)
     setEditingListingId(null)
-    const defaults = resetFormDefaults()
-    setItemName(defaults.itemName)
-    setDescription(defaults.description)
-    setPrice(defaults.price)
-    setCondition(defaults.condition)
-    setCategory(defaults.category)
-    setPhotos([])
     setFormError(null)
     setFormStatus('idle')
-    setShowForm(true)
+    setPhotos([])
+    const opener = returnFocusRef.current
+    returnFocusRef.current = null
+    if (opener?.isConnected) opener.focus()
   }
 
   function openEditForm(listing: Listing) {
+    rememberFocus()
     setEditingListingId(listing.id)
     setItemName(listing.itemName)
     setDescription(listing.description)
@@ -162,7 +180,32 @@ export function FeedPage() {
     setFormError(null)
     setFormStatus('idle')
     setShowForm(true)
+    setFormFocusRequest((request) => request + 1)
   }
+
+  const composeRequested = searchParams.has(COMPOSE_PARAM)
+  useEffect(() => {
+    if (!composeRequested) return
+    openCreateForm()
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete(COMPOSE_PARAM)
+        return next
+      },
+      { replace: true }
+    )
+    // Runs once per request; the handlers read the latest render.
+    // oxlint-disable-next-line react/exhaustive-deps
+  }, [composeRequested])
+
+  useEffect(() => {
+    if (formFocusRequest === 0) return
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    formRef.current
+      ?.querySelector<HTMLElement>('input, textarea, select')
+      ?.focus({ preventScroll: true })
+  }, [formFocusRequest])
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -202,16 +245,7 @@ export function FeedPage() {
         await createListing(input)
       }
       reload()
-      setShowForm(false)
-      setEditingListingId(null)
-      const defaults = resetFormDefaults()
-      setItemName(defaults.itemName)
-      setDescription(defaults.description)
-      setPrice(defaults.price)
-      setCondition(defaults.condition)
-      setCategory(defaults.category)
-      setPhotos([])
-      setFormStatus('idle')
+      closeForm()
     } catch (error) {
       setFormError(
         getErrorMessage(error, 'Something went wrong. Please try again.')
@@ -220,12 +254,9 @@ export function FeedPage() {
     }
   }
 
-  function handleDelete(id: number) {
-    deleteListing(id)
-      .then(() => reload())
-      .catch((error: unknown) => {
-        setActionError(getErrorMessage(error, 'Could not delete the listing.'))
-      })
+  async function handleDelete(id: number) {
+    await deleteListing(id)
+    reload()
   }
 
   return (
@@ -233,19 +264,9 @@ export function FeedPage() {
       <AppHeader />
 
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-6 flex items-center justify-between">
-          <h1 className="text-xl font-semibold text-zinc-900">
-            Campus Marketplace
-          </h1>
-          <Button
-            type="button"
-            fullWidth={false}
-            onClick={toggleCreateForm}
-            className="px-4 py-2 text-sm"
-          >
-            {showForm ? 'Cancel' : 'Post a listing'}
-          </Button>
-        </div>
+        <h1 className="mb-6 text-xl font-semibold text-zinc-900">
+          Campus Marketplace
+        </h1>
 
         <SearchBar
           key={`search-${clearVersion}`}
@@ -263,30 +284,34 @@ export function FeedPage() {
         />
 
         {showForm && (
-          <ListingForm
-            itemName={itemName}
-            onItemNameChange={setItemName}
-            description={description}
-            onDescriptionChange={setDescription}
-            price={price}
-            onPriceChange={setPrice}
-            condition={condition}
-            onConditionChange={setCondition}
-            category={category}
-            onCategoryChange={setCategory}
-            categoryOptions={categoryOptions}
-            photos={photos}
-            onPhotosChange={setPhotos}
-            status={formStatus}
-            error={formError}
-            submitLabel={
-              editingListingId !== null ? 'Save changes' : 'Post listing'
-            }
-            onSubmit={handleFormSubmit}
-          />
+          <div ref={formRef} className="scroll-mt-4">
+            <ListingForm
+              heading={
+                editingListingId !== null ? 'Edit listing' : 'Post a listing'
+              }
+              onCancel={closeForm}
+              itemName={itemName}
+              onItemNameChange={setItemName}
+              description={description}
+              onDescriptionChange={setDescription}
+              price={price}
+              onPriceChange={setPrice}
+              condition={condition}
+              onConditionChange={setCondition}
+              category={category}
+              onCategoryChange={setCategory}
+              categoryOptions={categoryOptions}
+              photos={photos}
+              onPhotosChange={setPhotos}
+              status={formStatus}
+              error={formError}
+              submitLabel={
+                editingListingId !== null ? 'Save changes' : 'Post listing'
+              }
+              onSubmit={handleFormSubmit}
+            />
+          </div>
         )}
-
-        {actionError && <FormAlert kind="error">{actionError}</FormAlert>}
 
         {feedState.status === 'loading' && <ListingGridSkeleton />}
         {feedState.status === 'error' && <FeedError onRetry={reload} />}

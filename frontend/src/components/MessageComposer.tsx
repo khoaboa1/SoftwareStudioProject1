@@ -25,7 +25,12 @@ const MAX_LENGTH = 1000
  * the text, which lets it survive a rejected send). Otherwise it manages its own
  * state.
  */
-export function MessageComposer({ onSend, sending, value, onChange }: MessageComposerProps) {
+export function MessageComposer({
+  onSend,
+  sending,
+  value,
+  onChange,
+}: MessageComposerProps) {
   const [internalValue, setInternalValue] = useState('')
   const boxRef = useRef<HTMLTextAreaElement>(null)
 
@@ -33,11 +38,14 @@ export function MessageComposer({ onSend, sending, value, onChange }: MessageCom
   const displayValue = isControlled ? value : internalValue
   const maxExceeded = displayValue.length > MAX_LENGTH
 
-  const handleChange = useCallback((event: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const next = event.target.value
-    if (!isControlled) setInternalValue(next)
-    onChange?.(next)
-  }, [isControlled, onChange])
+  const handleChange = useCallback(
+    (event: React.ChangeEvent<HTMLTextAreaElement>) => {
+      const next = event.target.value
+      if (!isControlled) setInternalValue(next)
+      onChange?.(next)
+    },
+    [isControlled, onChange]
+  )
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -51,7 +59,7 @@ export function MessageComposer({ onSend, sending, value, onChange }: MessageCom
         }
       }
     },
-    [displayValue, maxExceeded, sending, onSend, isControlled, onChange],
+    [displayValue, maxExceeded, sending, onSend, isControlled, onChange]
   )
 
   const handleSubmit = useCallback(
@@ -64,13 +72,16 @@ export function MessageComposer({ onSend, sending, value, onChange }: MessageCom
         onChange?.('')
       }
     },
-    [displayValue, maxExceeded, sending, onSend, isControlled, onChange],
+    [displayValue, maxExceeded, sending, onSend, isControlled, onChange]
   )
 
   const disabled = !displayValue.trim() || maxExceeded || sending
 
   return (
-    <form onSubmit={handleSubmit} className="flex items-end gap-2 rounded-lg border border-zinc-200 bg-white p-3">
+    <form
+      onSubmit={handleSubmit}
+      className="flex items-end gap-2 rounded-lg border border-zinc-200 bg-white p-3"
+    >
       <textarea
         ref={boxRef}
         id="message"
@@ -82,7 +93,9 @@ export function MessageComposer({ onSend, sending, value, onChange }: MessageCom
         placeholder="Write a message…"
       />
       {maxExceeded && (
-        <span className="text-xs text-zinc-500">Message must be at most 1000 characters</span>
+        <span className="text-xs text-zinc-500">
+          Message must be at most 1000 characters
+        </span>
       )}
       <button
         type="submit"
