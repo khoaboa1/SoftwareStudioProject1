@@ -10,10 +10,12 @@ import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConversationPage } from './ConversationPage'
+import type { MessageNotification } from '../lib/messageNotifications'
 import { ApiError } from '../services/httpClient'
 import {
   getConversation,
   getMessages,
+  markConversationRead,
   sendMessage,
   type Conversation,
   type Message,
@@ -26,11 +28,29 @@ vi.mock('../lib/auth-context', () => ({
   }),
 }))
 
+const listeners = new Set<(notification: MessageNotification) => void>()
+
+const notifications = {
+  refreshUnread: vi.fn(),
+  setActiveConversation: vi.fn(),
+  subscribe: vi.fn((fn: (notification: MessageNotification) => void) => {
+    listeners.add(fn)
+    return () => {
+      listeners.delete(fn)
+    }
+  }),
+}
+
+vi.mock('../lib/messageNotifications', () => ({
+  useMessageNotifications: () => notifications,
+}))
+
 vi.mock('../services/conversationService', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/conversationService')>()),
   getConversations: vi.fn().mockResolvedValue([]),
   getConversation: vi.fn(),
   getMessages: vi.fn(),
+  markConversationRead: vi.fn().mockResolvedValue(undefined),
   sendMessage: vi.fn(),
 }))
 
@@ -89,7 +109,12 @@ describe('ConversationPage', () => {
   beforeEach(() => {
     vi.mocked(getConversation).mockReset().mockResolvedValue(conversation)
     vi.mocked(getMessages).mockReset().mockResolvedValue([])
+    vi.mocked(markConversationRead).mockReset().mockResolvedValue(undefined)
     vi.mocked(sendMessage).mockReset()
+    notifications.refreshUnread.mockReset()
+    notifications.setActiveConversation.mockReset()
+    notifications.subscribe.mockClear()
+    listeners.clear()
     scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
   })
@@ -659,6 +684,157 @@ describe('ConversationPage', () => {
       expect(screen.getByRole('link', { name: /All messages/ })).toHaveClass(
         'md:hidden'
       )
+    })
+  })
+
+  describe('read state and live updates', () => {
+    function notification(
+      conversationId: number,
+      messageId = 99
+    ): MessageNotification {
+      return {
+        conversationId,
+        messageId,
+        senderId: 7,
+        senderName: 'Sam Seller',
+        itemName: 'Desk Lamp',
+        preview: 'Live reply',
+      }
+    }
+
+    async function deliverNotification(event: MessageNotification) {
+      await act(async () => {
+        for (const listener of listeners) listener(event)
+      })
+    }
+
+    function setVisibilityState(state: DocumentVisibilityState) {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => state,
+      })
+    }
+
+    it('marks the conversation read once messages load, then refreshes the badge', async () => {
+      let resolveMarkRead: () => void = () => {}
+      vi.mocked(getMessages).mockResolvedValue([message(1, 7, 'Hi')])
+      vi.mocked(markConversationRead).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resolveMarkRead = resolve
+        })
+      )
+
+      renderChat()
+      await screen.findByText('Hi')
+
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledWith(5))
+      expect(notifications.refreshUnread).not.toHaveBeenCalled()
+
+      await act(async () => {
+        resolveMarkRead()
+      })
+      await waitFor(() =>
+        expect(notifications.refreshUnread).toHaveBeenCalledTimes(1)
+      )
+    })
+
+    it('registers as the active conversation and clears it on leave', async () => {
+      const { unmount } = renderChat()
+      await screen.findByRole('heading', { name: 'Sam Seller' })
+
+      expect(notifications.setActiveConversation).toHaveBeenCalledWith(5)
+      unmount()
+      expect(notifications.setActiveConversation).toHaveBeenLastCalledWith(null)
+    })
+
+    it('fetches new messages at once when a notification for this conversation arrives', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      vi.mocked(getMessages)
+        .mockResolvedValueOnce([message(1, 7, 'Hi')])
+        .mockResolvedValueOnce([message(99, 7, 'Live reply')])
+
+      renderChat()
+      await screen.findByText('Hi')
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(1))
+
+      await deliverNotification(notification(5, 99))
+
+      expect(getMessages).toHaveBeenLastCalledWith(5, 1)
+      expect(await screen.findByText('Live reply')).toBeInTheDocument()
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(2))
+      expect(markConversationRead).toHaveBeenLastCalledWith(5)
+    })
+
+    it('ignores notifications for other conversations', async () => {
+      vi.mocked(getMessages).mockResolvedValue([message(1, 7, 'Hi')])
+
+      renderChat()
+      await screen.findByText('Hi')
+      await waitFor(() => expect(listeners.size).toBe(1))
+
+      await deliverNotification(notification(6, 99))
+
+      expect(getMessages).toHaveBeenCalledTimes(1)
+    })
+
+    it('marks read again when the tab becomes visible', async () => {
+      vi.mocked(getMessages).mockResolvedValue([message(1, 7, 'Hi')])
+
+      renderChat()
+      await screen.findByText('Hi')
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(1))
+
+      setVisibilityState('hidden')
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(markConversationRead).toHaveBeenCalledTimes(1)
+
+      setVisibilityState('visible')
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(2))
+      expect(markConversationRead).toHaveBeenLastCalledWith(5)
+    })
+
+    it('does not mark read while the tab is hidden', async () => {
+      vi.mocked(getMessages)
+        .mockResolvedValueOnce([message(1, 7, 'Hi')])
+        .mockResolvedValueOnce([message(99, 7, 'While hidden')])
+
+      renderChat()
+      await screen.findByText('Hi')
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledTimes(1))
+
+      setVisibilityState('hidden')
+      await deliverNotification(notification(5, 99))
+
+      expect(getMessages).toHaveBeenLastCalledWith(5, 1)
+      expect(await screen.findByText('While hidden')).toBeInTheDocument()
+      expect(markConversationRead).toHaveBeenCalledTimes(1)
+    })
+
+    it('ignores a failed mark-read', async () => {
+      let rejectMarkRead: (reason?: unknown) => void = () => {}
+      vi.mocked(getMessages).mockResolvedValue([message(1, 7, 'Hi')])
+      vi.mocked(markConversationRead).mockReturnValueOnce(
+        new Promise<void>((_, reject) => {
+          rejectMarkRead = reject
+        })
+      )
+
+      renderChat()
+      await screen.findByText('Hi')
+      await waitFor(() => expect(markConversationRead).toHaveBeenCalledWith(5))
+
+      await act(async () => {
+        rejectMarkRead(new ApiError(500, 'Server down'))
+      })
+
+      expect(screen.getByText('Hi')).toBeInTheDocument()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
     })
   })
 })

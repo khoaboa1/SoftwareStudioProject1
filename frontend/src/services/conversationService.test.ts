@@ -4,6 +4,8 @@ import {
   startConversation,
   getMessages,
   sendMessage,
+  getUnreadCount,
+  markConversationRead,
   sortNewestFirst,
   toSummary,
   type Conversation,
@@ -67,6 +69,27 @@ describe('conversationService chat calls', () => {
     expect(url).toMatch(/\/api\/conversations\/5\/messages$/)
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({ content: 'Hi' })
+  })
+
+  it('getUnreadCount GETs the unread count and returns the number', async () => {
+    const fetchMock = stubFetch({ count: 3 })
+
+    expect(await getUnreadCount()).toBe(3)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/conversations\/unread-count$/)
+    expect(options.method ?? 'GET').toBe('GET')
+  })
+
+  it('markConversationRead POSTs to the read endpoint', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(markConversationRead(5)).resolves.toBeUndefined()
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toMatch(/\/api\/conversations\/5\/read$/)
+    expect(options.method).toBe('POST')
   })
 })
 

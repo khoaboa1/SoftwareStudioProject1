@@ -86,4 +86,78 @@ class ConversationRepositoryTest {
         assertThat(found.get().getBuyer().getId()).isEqualTo(buyer.getId());
         assertThat(conversationRepository.findWithParticipantsById(999999L)).isEmpty();
     }
+
+    @Test
+    void advanceBuyerReadMarker_setsNullMarker() {
+        Student seller = student("Seller", "seller5@tulane.edu");
+        Student buyer = student("Buyer", "buyer5@tulane.edu");
+        Conversation conversation = conversationRepository
+                .saveAndFlush(new Conversation(listing("Lamp", seller), buyer));
+
+        assertThat(conversationRepository.advanceBuyerReadMarker(conversation.getId(), 10L)).isEqualTo(1);
+
+        Conversation reloaded = conversationRepository.findById(conversation.getId()).orElseThrow();
+        assertThat(reloaded.getBuyerLastReadMessageId()).isEqualTo(10L);
+        assertThat(reloaded.getSellerLastReadMessageId()).isNull();
+    }
+
+    @Test
+    void advanceBuyerReadMarker_neverMovesBackwards() {
+        Student seller = student("Seller", "seller6@tulane.edu");
+        Student buyer = student("Buyer", "buyer6@tulane.edu");
+        Conversation conversation = conversationRepository
+                .saveAndFlush(new Conversation(listing("Lamp", seller), buyer));
+
+        assertThat(conversationRepository.advanceBuyerReadMarker(conversation.getId(), 10L)).isEqualTo(1);
+        assertThat(conversationRepository.advanceBuyerReadMarker(conversation.getId(), 4L)).isZero();
+        assertThat(conversationRepository.findById(conversation.getId()).orElseThrow().getBuyerLastReadMessageId())
+                .isEqualTo(10L);
+
+        assertThat(conversationRepository.advanceBuyerReadMarker(conversation.getId(), 12L)).isEqualTo(1);
+        assertThat(conversationRepository.findById(conversation.getId()).orElseThrow().getBuyerLastReadMessageId())
+                .isEqualTo(12L);
+    }
+
+    @Test
+    void advanceSellerReadMarker_setsOnlyTheSellerColumn() {
+        Student seller = student("Seller", "seller7@tulane.edu");
+        Student buyer = student("Buyer", "buyer7@tulane.edu");
+        Conversation conversation = conversationRepository
+                .saveAndFlush(new Conversation(listing("Lamp", seller), buyer));
+
+        assertThat(conversationRepository.advanceSellerReadMarker(conversation.getId(), 7L)).isEqualTo(1);
+
+        Conversation reloaded = conversationRepository.findById(conversation.getId()).orElseThrow();
+        assertThat(reloaded.getSellerLastReadMessageId()).isEqualTo(7L);
+        assertThat(reloaded.getBuyerLastReadMessageId()).isNull();
+    }
+
+    @Test
+    void advanceMarkers_doNotOverwriteEachOther() {
+        Student seller = student("Seller", "seller8@tulane.edu");
+        Student buyer = student("Buyer", "buyer8@tulane.edu");
+        Conversation saved = conversationRepository.saveAndFlush(new Conversation(listing("Lamp", seller), buyer));
+        Conversation loaded = conversationRepository.findById(saved.getId()).orElseThrow();
+
+        conversationRepository.advanceSellerReadMarker(loaded.getId(), 5L);
+        conversationRepository.advanceBuyerReadMarker(loaded.getId(), 6L);
+
+        Conversation reloaded = conversationRepository.findById(loaded.getId()).orElseThrow();
+        assertThat(reloaded.getSellerLastReadMessageId()).isEqualTo(5L);
+        assertThat(reloaded.getBuyerLastReadMessageId()).isEqualTo(6L);
+    }
+
+    @Test
+    void advanceBuyerReadMarker_onlyTouchesThatConversation() {
+        Student seller = student("Seller", "seller9@tulane.edu");
+        Student buyer = student("Buyer", "buyer9@tulane.edu");
+        Conversation first = conversationRepository.saveAndFlush(new Conversation(listing("Lamp", seller), buyer));
+        Conversation second = conversationRepository.saveAndFlush(new Conversation(listing("Desk", seller), buyer));
+
+        conversationRepository.advanceBuyerReadMarker(first.getId(), 10L);
+
+        Conversation reloadedSecond = conversationRepository.findById(second.getId()).orElseThrow();
+        assertThat(reloadedSecond.getBuyerLastReadMessageId()).isNull();
+        assertThat(reloadedSecond.getSellerLastReadMessageId()).isNull();
+    }
 }
